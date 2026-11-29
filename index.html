@@ -242,8 +242,8 @@
       </div>
     </div>
     <div class="field">
-      <label>Username</label>
-      <input type="text" id="loginRole" placeholder="e.g. admin, receptionist, doctor1" autocapitalize="none" autocomplete="username">
+      <label>Sign in as</label>
+      <select id="loginRole"><option value="">Select your name</option><option value="admin">Admin</option><option value="receptionist">Receptionist</option><option value="doctor1">Doctor 1</option><option value="doctor2">Doctor 2</option><option value="doctor3">Doctor 3</option></select>
     </div>
     <div class="field">
       <label>Password</label>
@@ -444,15 +444,58 @@ async function fbStart(expectedRole){
   if(DATA.users[role] && DATA.users[role].active===false){ await fbAuth.signOut(); const e = new Error('inactive'); e.code = 'no-staff'; throw e; }
   fbListen();
   const u = DATA.users[role] || {};
+  setTimeout(()=>{ fbPublishLoginList(); }, 0);
   SESSION = { role, name: u.name || (role==='admin'?'Admin':role==='receptionist'?'Receptionist':role), branch: st.data().branch || '' };
   sessionStorage.setItem('clinicops_session', JSON.stringify(SESSION));
   boot();
+  fbPublishLoginList();
+}
+/* ---- Login dropdown: a public list of display names (no passwords, no private data) ---- */
+const LOGIN_LIST_KEY = 'clinicops_login_list';
+function fbBuildLoginList(){
+  const order = {admin:0, receptionist:1, doctor:2}, word = {admin:'Admin', receptionist:'Receptionist', doctor:'Doctor'};
+  return Object.keys(DATA.users).filter(k=>DATA.users[k].active!==false)
+    .sort((a,b)=> (order[roleType(a)]??9)-(order[roleType(b)]??9) || a.localeCompare(b))
+    .map(k=>{
+      const t = roleType(k), n = (DATA.users[k].name||'').trim();
+      let label;
+      if(t==='doctor') label = n || k;                                   // doctors: their own name
+      else label = n ? (n.toLowerCase().includes(word[t].toLowerCase()) ? n : n + ' — ' + word[t]) : word[t];
+      return {key:k, label, type:t};
+    });
+}
+async function fbPublishLoginList(){
+  if(!FB_ON || !SESSION || roleType(SESSION.role)!=='admin') return;
+  try{ await fbDb.collection('public').doc('loginList').set({users: fbBuildLoginList()}); }
+  catch(e){ console.warn('login list not published', e.code||e.message); }
+}
+function fillLoginDropdown(list){
+  const sel = document.getElementById('loginRole'); if(!sel || !list || !list.length) return;
+  const prev = sel.value, opt = u=>`<option value="${escAttr(u.key)}">${escAttr(u.label)}</option>`;
+  const docs = list.filter(u=>(u.type||(/^doctor/.test(u.key)?'doctor':''))==='doctor'), others = list.filter(u=>!docs.includes(u));
+  sel.innerHTML = '<option value="">Select your name</option>' +
+    (others.length ? `<optgroup label="Admin & front desk">${others.map(opt).join('')}</optgroup>` : '') +
+    (docs.length ? `<optgroup label="Doctors">${docs.map(opt).join('')}</optgroup>` : '');
+  sel.value = prev;
+}
+async function fbLoadLoginList(){
+  let list = null;
+  try{ const d = await fbDb.collection('public').doc('loginList').get(); if(d.exists && d.data().users && d.data().users.length){ list = d.data().users; localStorage.setItem(LOGIN_LIST_KEY, JSON.stringify(list)); } }
+  catch(e){ console.warn('login list', e.code||e.message); }
+  if(!list){ try{ list = JSON.parse(localStorage.getItem(LOGIN_LIST_KEY)||'null'); }catch(e){} }
+  if(!list){   // names already known on this device from an earlier sign-in
+    const known = fbBuildLoginList();
+    if(Object.keys(DATA.users).some(k=>(DATA.users[k].name||'').trim())) list = known;
+  }
+  fillLoginDropdown(list);
 }
 async function fbLogin(){
   const role = document.getElementById('loginRole').value.trim().toLowerCase();
   const pw = document.getElementById('loginPassword').value;
   const err = document.getElementById('loginError'), btn = document.getElementById('loginSignInBtn');
-  err.classList.add('hidden'); btn.disabled = true;
+  err.classList.add('hidden');
+  if(!role){ err.textContent = 'Please select your name first.'; err.classList.remove('hidden'); return; }
+  btn.disabled = true;
   try{
     await fbAuth.signInWithEmailAndPassword(role + '@' + FB_EMAIL_DOMAIN, pw);
     await fbStart(role);
@@ -527,6 +570,7 @@ async function importFromSheet(){
     FB_SAVED = {};            // forces everything to be written
     setCache(DATA);
     await fbPush();
+    await fbPublishLoginList();
     alert('Imported ' + DATA.patients.length + ' patients into Firebase.');
     render();
   }catch(e){ alert('Import failed: ' + (e.message||e)); }
@@ -1558,6 +1602,7 @@ function saveStaff(key){
   const br = document.getElementById('br_'+key); if(br && !br.disabled) u.branch = br.value;
   saveData();
   if(FB_ON && u.uid) fbDb.collection('staff').doc(u.uid).set({name:u.name||'', branch:u.branch||'all'},{merge:true}).catch(e=>console.warn(e));
+  fbPublishLoginList();
   alert('Saved.'); render();
 }
 function toggleStaff(key){
@@ -1570,6 +1615,7 @@ function toggleStaff(key){
   if(turningOff) u.active = false;
   saveData();
   if(FB_ON && u.uid) fbDb.collection('staff').doc(u.uid).set({active: !turningOff},{merge:true}).catch(e=>console.warn(e));
+  fbPublishLoginList();
   render();
 }
 async function addStaff(){
@@ -1589,6 +1635,7 @@ async function addStaff(){
     await fbDb.collection('staff').doc(uid).set({role:key, type, branch: type==='admin'?'all':branch, name, active:true});
     DATA.users[key] = {name, type, branch: type==='admin'?'all':branch, uid};
     saveData();
+    fbPublishLoginList();
     alert('Login created.\nUsername: ' + key + '\nGive the person this username and the password you set.');
     render();
   }catch(e){
@@ -1723,6 +1770,7 @@ async function initApp(){
     if(status) status.textContent = 'Connecting to Firebase…';
     try{
       await fbAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+      await fbLoadLoginList();
       const user = await new Promise(res=>{ const un = fbAuth.onAuthStateChanged(u=>{ un(); res(u); }); });
       if(user){ try{ await fbStart(null); return; }catch(e){ console.warn(e); } }
       if(status) status.textContent = 'Connected to Firebase. Sign in to continue.';
