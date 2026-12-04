@@ -3,10 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#00696b">
+<meta name="theme-color" content="#0f6b5c">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Smile Well">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Smile Well Dental — Clinic Operations</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=IBM+Plex+Mono:wght@500&family=Noto+Sans+Telugu:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Noto+Sans+Telugu:wght@400;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -15,25 +22,25 @@
   :root{
     color-scheme:light dark;
     /* Material-style palette (matches the SWD Daily Journal app) */
-    --p:#00696b;--op:#fff;--pc:#bcebec;--opc:#002021;--sc:#cce8e7;--osc:#051f20;
-    --sf:#f4fafa;--s1:#ecf3f3;--s2:#e6eded;--s3:#dfe7e7;
-    --ol:#6f7979;--olv:#bec9c8;--on:#191c1c;--onv:#3f4948;
-    --er:#ba1a1a;--erc:#ffdad6;--warn:#8a5100;--warnc:#ffddb3;--info:#1f4fa8;--infoc:#dbe6ff;
+    --p:#0f7a68;--op:#fff;--pc:#d3efe8;--opc:#00201a;--sc:#d6e8e3;--osc:#0c1f1b;
+    --sf:#eef5f3;--s1:#ffffff;--s2:#e8f1ee;--s3:#dde9e5;
+    --ol:#6f7b78;--olv:#cddad6;--on:#14201d;--onv:#44524e;
+    --er:#ba1a1a;--erc:#ffdad6;--warn:#8a5100;--warnc:#ffeccc;--info:#7a3fa8;--infoc:#f1e4fb;
     --e1:0 1px 3px 1px rgba(0,0,0,.15),0 1px 2px rgba(0,0,0,.3);
     --e2:0 2px 6px 2px rgba(0,0,0,.15),0 1px 2px rgba(0,0,0,.3);
     /* names used throughout the app code */
     --bg:var(--sf);--surface:var(--s1);--surface-2:var(--s2);--ink:var(--on);--ink-soft:var(--onv);--line:var(--olv);
     --teal:var(--p);--teal-dark:var(--opc);--teal-pale:var(--pc);--amber:var(--warn);--amber-pale:var(--warnc);
     --red:var(--er);--red-pale:var(--erc);--chip:var(--p);--radius:12px;--shadow:none;
-    --font-display:'Roboto','Segoe UI',system-ui,-apple-system,sans-serif;
-    --font-body:'Roboto','Segoe UI',system-ui,-apple-system,sans-serif;
+    --font-display:'Manrope','Inter',system-ui,-apple-system,sans-serif;
+    --font-body:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
     --font-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
   }
   @media(prefers-color-scheme:dark){:root{
-    --p:#4cd9db;--op:#003737;--pc:#004f50;--opc:#6ff7f8;--sc:#334b4b;--osc:#cce8e7;
-    --sf:#0e1415;--s1:#161d1d;--s2:#1b2223;--s3:#252c2d;
-    --ol:#899392;--olv:#3f4948;--on:#e0e3e3;--onv:#bec9c8;
-    --er:#ffb4ab;--erc:#93000a;--warn:#ffb95c;--warnc:#5c3a00;--info:#aac7ff;--infoc:#1b3a73;
+    --p:#6fd8c3;--op:#00382f;--pc:#0a4f43;--opc:#c6f5ea;--sc:#2f4a44;--osc:#d4ebe5;
+    --sf:#0c1513;--s1:#131d1a;--s2:#18241f;--s3:#22302b;
+    --ol:#86938f;--olv:#33433e;--on:#e0e8e5;--onv:#bac8c3;
+    --er:#ffb4ab;--erc:#93000a;--warn:#ffb95c;--warnc:#5c3a00;--info:#e0bcff;--infoc:#4a2a6e;
   }}
   *{box-sizing:border-box;}
   html{-webkit-text-size-adjust:100%;}
@@ -255,6 +262,67 @@
   .log-row:last-child{border-bottom:none;}
   .log-when{color:var(--ink-soft);}
   .chart-note{font-size:12px;color:var(--ink-soft);margin-top:10px;}
+  a.ext-link{display:flex;align-items:center;gap:16px;text-decoration:none;color:var(--ink);background:var(--s2);border-radius:20px;padding:16px 20px;margin-bottom:16px;border:0;transition:background .18s,box-shadow .18s;}
+  a.ext-link:hover,a.ext-link:focus-visible{background:var(--sc);box-shadow:var(--e1);outline:none;}
+  a.ext-link svg{width:48px;height:48px;padding:12px;border-radius:16px;background:var(--pc);color:var(--opc);flex:none;}
+  a.ext-link div{flex:1;min-width:0;}
+  a.ext-link b{display:block;font-size:16px;font-weight:500;}
+  a.ext-link small{color:var(--ink-soft);font-size:13px;}
+  a.ext-link .go{flex:none;color:var(--p);font-weight:500;font-size:14px;}
+  /* ---------- Clinic identity: navy menu, white cards, rounded-rectangle controls ---------- */
+  :root{--art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20740%20494%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cstyle%3Epath%7Bfill%3Anone%3Bstroke-width%3A1%3Bvector-effect%3Anon-scaling-stroke%7D%3C%2Fstyle%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%20y1%3D%220%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234aa391%22%2F%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%232a7d6d%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230a3835%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22740%22%20height%3D%22494%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cg%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.85%22%3E%3Cpath%20id%3D%22b0%22%20d%3D%22M640%2C-30L372%2C160Q340%2C184%20358%2C224L655%2C520%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%228%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2216%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2224%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2232%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2240%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2248%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2256%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2264%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2272%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2280%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2288%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.55%22%3E%3Cpath%20id%3D%22b1%22%20d%3D%22M222%2C520L224%2C372Q226%2C330%20268%2C316L372%2C282%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%227%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2214%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2221%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2228%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2235%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2242%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2249%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2256%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2263%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.45%22%3E%3Cpath%20id%3D%22b2%22%20d%3D%22M470%2C150Q492%2C196%20540%2C212L760%2C262%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%228%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2216%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2224%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2232%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2240%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2248%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2256%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2264%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.3%22%3E%3Cpath%20id%3D%22b3%22%20d%3D%22M-30%2C-20L215%2C340%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2210%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2220%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2230%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2240%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2250%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2260%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2270%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2280%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2290%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%220.28%22%3E%3Cpath%20id%3D%22b4%22%20d%3D%22M190%2C-10L330%2C110Q372%2C146%20385%2C200%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%229%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2218%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2227%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2236%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2245%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2254%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2263%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--art-soft:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20740%20494%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cstyle%3Epath%7Bfill%3Anone%3Bstroke-width%3A1%3Bvector-effect%3Anon-scaling-stroke%7D%3C%2Fstyle%3E%3Cg%20stroke%3D%22%230f7a68%22%20stroke-opacity%3D%220.136%22%3E%3Cpath%20id%3D%22b0%22%20d%3D%22M640%2C-30L372%2C160Q340%2C184%20358%2C224L655%2C520%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%228%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2216%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2224%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2232%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2240%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2248%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2256%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2264%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2272%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2280%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2288%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%230f7a68%22%20stroke-opacity%3D%220.088%22%3E%3Cpath%20id%3D%22b1%22%20d%3D%22M222%2C520L224%2C372Q226%2C330%20268%2C316L372%2C282%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%227%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2214%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2221%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2228%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2235%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2242%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2249%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2256%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2263%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%230f7a68%22%20stroke-opacity%3D%220.072%22%3E%3Cpath%20id%3D%22b2%22%20d%3D%22M470%2C150Q492%2C196%20540%2C212L760%2C262%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%228%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2216%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2224%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2232%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2240%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2248%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2256%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2264%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%230f7a68%22%20stroke-opacity%3D%220.048%22%3E%3Cpath%20id%3D%22b3%22%20d%3D%22M-30%2C-20L215%2C340%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2210%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2220%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2230%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2240%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2250%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2260%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2270%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2280%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2290%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%230f7a68%22%20stroke-opacity%3D%220.045%22%3E%3Cpath%20id%3D%22b4%22%20d%3D%22M190%2C-10L330%2C110Q372%2C146%20385%2C200%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%229%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2218%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2227%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2236%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2245%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2254%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2263%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");}
+  @media(prefers-color-scheme:dark){:root{--art-soft:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20740%20494%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cstyle%3Epath%7Bfill%3Anone%3Bstroke-width%3A1%3Bvector-effect%3Anon-scaling-stroke%7D%3C%2Fstyle%3E%3Cg%20stroke%3D%22%239fe8d8%22%20stroke-opacity%3D%220.085%22%3E%3Cpath%20id%3D%22b0%22%20d%3D%22M640%2C-30L372%2C160Q340%2C184%20358%2C224L655%2C520%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%228%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2216%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2224%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2232%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2240%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2248%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2256%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2264%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2272%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2280%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b0%22%20x%3D%2288%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%239fe8d8%22%20stroke-opacity%3D%220.055%22%3E%3Cpath%20id%3D%22b1%22%20d%3D%22M222%2C520L224%2C372Q226%2C330%20268%2C316L372%2C282%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%227%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2214%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2221%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2228%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2235%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2242%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2249%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2256%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b1%22%20x%3D%2263%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%239fe8d8%22%20stroke-opacity%3D%220.045%22%3E%3Cpath%20id%3D%22b2%22%20d%3D%22M470%2C150Q492%2C196%20540%2C212L760%2C262%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%228%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2216%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2224%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2232%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2240%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2248%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2256%22%2F%3E%3Cuse%20href%3D%22%23b2%22%20x%3D%220%22%20y%3D%2264%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%239fe8d8%22%20stroke-opacity%3D%220.03%22%3E%3Cpath%20id%3D%22b3%22%20d%3D%22M-30%2C-20L215%2C340%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2210%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2220%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2230%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2240%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2250%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2260%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2270%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2280%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b3%22%20x%3D%2290%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%239fe8d8%22%20stroke-opacity%3D%220.028%22%3E%3Cpath%20id%3D%22b4%22%20d%3D%22M190%2C-10L330%2C110Q372%2C146%20385%2C200%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%229%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2218%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2227%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2236%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2245%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2254%22%20y%3D%220%22%2F%3E%3Cuse%20href%3D%22%23b4%22%20x%3D%2263%22%20y%3D%220%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");}}
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--art-soft) center/cover no-repeat;pointer-events:none;}
+  #loginScreen{background:var(--art) center/cover no-repeat,#0b3b38;}
+  .login-card{border-radius:20px;box-shadow:0 24px 60px rgba(5,15,40,.38);}
+  .login-card .brand-text h1{font-weight:800;}
+  .brand-text h1,#pg,.stat .n,.tile b,.upi-amt,.modal-head h3,.card h3{font-family:var(--font-display);}
+  .btn{border-radius:10px;font-weight:600;}
+  .btn-sm{border-radius:8px;}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{border-radius:10px;}
+  .field select,.field input{height:46px;}
+  .card{border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.05);}
+  .card h3{font-weight:700;}
+  .stat{background:var(--s1);color:var(--ink);border:1px solid var(--olv);border-left:4px solid var(--p);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  .stat .n{font-weight:800;}
+  .stat .l{opacity:1;color:var(--ink-soft);}
+  .tile{background:var(--s1);border:1px solid var(--olv);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  .tile svg{border-radius:12px;}
+  a.ext-link{background:var(--s1);border:1px solid var(--olv);border-radius:14px;}
+  .pill,.badge-role{border-radius:999px;}
+  .id-chip{border-radius:6px;}
+  th{text-transform:uppercase;letter-spacing:.06em;font-size:11px;font-weight:700;background:var(--s2);border-radius:0 !important;}
+  .modal{border-radius:18px;}
+  #calcPanel{border-radius:20px;}
+  .calc-keys button,.calc-screen{border-radius:12px;}
+  .calc-tabs button{border-radius:10px;}
+  .topbar{background:var(--s1);box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  #pg{font-weight:700;font-size:20px;}
+  .sidebar{background:linear-gradient(180deg,rgba(7,40,37,.72),rgba(7,44,40,.90)),var(--art) 72% center/cover no-repeat,#0b3b38;color:#fff;border-radius:0;}
+  .sidebar .brand-text h1{color:#fff;font-weight:800;}
+  .sidebar .brand-text span{color:rgba(255,255,255,.65);}
+  .nav-item{color:rgba(255,255,255,.78);border-radius:10px;height:46px;font-weight:600;}
+  .nav-item:hover{background:rgba(255,255,255,.1);}
+  .nav-item.active{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 3px 0 0 #7fe3cf;}
+  .sidebar-footer{border-top:1px solid rgba(255,255,255,.18);}
+  .sync-line,.who{color:rgba(255,255,255,.75);}
+  .who b{color:#fff;}
+  .sidebar .btn-ghost{color:#fff;border-color:rgba(255,255,255,.35);}
+  .sidebar .btn-ghost:hover{background:rgba(255,255,255,.12);}
+  .sidebar .btn-tonal{background:rgba(255,255,255,.18);color:#fff;}
+  .sidebar select{color:#fff;border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.08);}
+  .bar.dim{background:var(--p);opacity:.4;}
+  .bar.blue{background:#3B6FB6;} .bar.blue.dim{background:#3B6FB6;opacity:.4;}
+  .bar.gold.dim{background:#C98A1E;opacity:.4;}
+  .bar.zero,.bar.blue.zero,.bar.gold.zero{background:var(--line);opacity:1;}
+  @media(min-width:1100px){
+    .sidebar{transform:none;visibility:visible;box-shadow:none;width:268px;transition:none;}
+    #scrim{display:none;}
+    .body{margin-left:268px;}
+    .topbar>.ib[aria-label="Menu"],.topbar>.logo-hd{display:none;}
+    .topbar{padding:0 28px;}
+    .main{max-width:1240px;padding:28px 28px 80px;}
+  }
   /* ---------- Print: always black on white, hide the app chrome ---------- */
   .bar.dim{opacity:.45;}
   .bar.zero{opacity:1;}
@@ -262,6 +330,7 @@
     :root{color-scheme:light;--bg:#fff;--s1:#fff;--s2:#fff;--s3:#eee;--on:#000;--onv:#333;--olv:#999;--ol:#777;--sf:#fff;--pc:#eee;--opc:#000;}
     body{background:#fff;color:#000;}
     #app,#loginScreen,.modal-bg,#calcPanel,#snack,#scrim{display:none !important;}
+    body::before{display:none !important;}
   }
 </style>
 </head>
@@ -311,6 +380,7 @@
       <div class="side-actions">
         <button class="btn btn-ghost btn-sm" onclick="manualSync()">Sync now</button>
         <button class="btn btn-ghost btn-sm" onclick="openChangePassword()" id="chgPwBtn" hidden>Change password</button>
+        <button class="btn btn-tonal btn-sm" onclick="installApp()" id="installBtn" hidden>Install app</button>
       </div>
     </div>
   </aside>
@@ -3039,6 +3109,8 @@ var NAV_ICONS = {
   employees:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
   settings:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"/>',
   history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  opdaily:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+  journal:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
   calculator:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>'
 };
 function navIcon(id){
@@ -3074,6 +3146,32 @@ document.addEventListener('keydown', ev=>{
     drawer(0);
   }
 });
+
+/* ===================== INSTALL AS A MOBILE APP (PWA) ===================== */
+var DEFERRED_INSTALL = null;
+function isStandalone(){ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+function showInstallBtn(){ const b = document.getElementById('installBtn'); if(b) b.hidden = isStandalone(); }
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); DEFERRED_INSTALL = e; showInstallBtn(); });
+window.addEventListener('appinstalled', ()=>{ DEFERRED_INSTALL = null; const b = document.getElementById('installBtn'); if(b) b.hidden = true; snack('App installed. Open it from your home screen.'); });
+async function installApp(){
+  if(DEFERRED_INSTALL){
+    DEFERRED_INSTALL.prompt();
+    try{ await DEFERRED_INSTALL.userChoice; }catch(e){}
+    DEFERRED_INSTALL = null;
+    return;
+  }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  openModal(`
+    <div class="modal-head"><h3>Install on your phone</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    ${ios ? `<div class="field-note" style="font-size:14px;line-height:1.7;">1. Open this page in <b>Safari</b>.<br>2. Tap the <b>Share</b> button (square with an arrow).<br>3. Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</div>`
+          : `<div class="field-note" style="font-size:14px;line-height:1.7;">1. Open this page in <b>Chrome</b>.<br>2. Tap the <b>⋮</b> menu at the top right.<br>3. Choose <b>Install app</b> (or <b>Add to Home screen</b>).</div>`}
+    <div style="margin-top:16px;"><button class="btn btn-primary" onclick="closeModal()">Got it</button></div>
+  `);
+}
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); });
+}
+document.addEventListener('DOMContentLoaded', showInstallBtn);
 
 /* ===================== CALCULATOR ===================== */
 var CALC = {acc:null, op:null, cur:'', expr:'', done:false, err:false};
@@ -3295,12 +3393,14 @@ const NAV = {
     {id:'dashboard', label:'Dashboard'},
     {id:'reception', label:'Patient Entry'},
     {id:'billing', label:'Billing'},
+    {id:'opdaily', label:'OP Fee Daily'},
     {id:'nextvisits', label:'Next Visits'},
     {id:'editpatients', label:'Edit Patient Details'},
     {id:'whatsapp', label:'WhatsApp'},
     {id:'employees', label:'Staff & Access'},
     {id:'settings', label:'Villages, Fee & Treatments'},
     {id:'history', label:'Payment History'},
+    {id:'journal', label:'Daily Journal & Inventory'},
     {id:'calculator', label:'Calculator'},
   ],
   receptionist: [
@@ -3308,13 +3408,16 @@ const NAV = {
     {id:'patients', label:'Today\'s Patients'},
     {id:'nextvisits', label:'Next Visits'},
     {id:'billing', label:'Billing'},
+    {id:'opdaily', label:'OP Fee Daily'},
     {id:'whatsapp', label:'WhatsApp'},
+    {id:'journal', label:'Daily Journal & Inventory'},
     {id:'calculator', label:'Calculator'},
   ],
   doctor: [
     {id:'queue', label:'My Patients'},
     {id:'nextvisits', label:'Next Visits'},
     {id:'billing', label:'Billing'},
+    {id:'journal', label:'Daily Journal & Inventory'},
     {id:'calculator', label:'Calculator'},
   ]
 };
@@ -3385,6 +3488,7 @@ function boot(){
   document.getElementById('app').classList.add('active');
   applySidebar();
   setBrandLogos();
+  showInstallBtn();
   drawer(0);
   initBranchView();
   document.getElementById('whoName').textContent = roleLabel(SESSION.role);
@@ -3400,7 +3504,12 @@ function boot(){
 }
 
 let CURRENT_VIEW = null;
+var JOURNAL_URL = 'https://swd-daily-journal-inventory.vercel.app/';
+function extAppCard(){
+  return `<a class="ext-link" href="${JOURNAL_URL}" target="_blank" rel="noopener">${navIcon('journal')}<div><b>SWD Daily Journal &amp; Inventory</b><small>Open the daily journal and inventory app</small></div><span class="go">Open ↗</span></a>`;
+}
 function switchView(id, el){
+  if(id==='journal'){ window.open(JOURNAL_URL, '_blank', 'noopener'); drawer(0); return; }
   if(id==='calculator'){ openCalc(); drawer(0); return; }
   CURRENT_VIEW = id;
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
@@ -3558,6 +3667,7 @@ RENDERERS.reception = function(){
     <div class="page-head">
       <div><div class="eyebrow">Front desk</div><h2>New Patient Entry</h2><p>Fields marked * are required.</p></div>
     </div>
+    ${extAppCard()}
     <div class="card">
       <div class="grid2">
         <div class="field"><label>Date of entry *</label><input type="date" id="fDate" value="${todayStr()}"></div>
@@ -3579,6 +3689,9 @@ RENDERERS.reception = function(){
         <div class="field"><label>OP fee</label><input type="number" id="fOpFee" value="${DATA.settings.opFee}">${canTakePayment()?'<button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="showOpFeeQr()">Show UPI QR</button>':''}</div>
         <div class="field"><label>Status</label>
           <select id="fStatus" onchange="onOpStatusChange()"><option value="Unpaid">Unpaid</option><option value="Paid">Paid</option><option value="Free">Free — no charge (old patient)</option></select>
+        </div>
+        <div class="field" id="fOpMethodWrap" hidden><label>OP fee paid by</label>
+          <select id="fOpMethod"><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Card">Card</option><option value="Other">Other</option></select>
         </div>
         <div class="field"><label>Allocated doctor *</label>
           <select id="fDoctor"><option value="">Select doctor</option>${doctorOpts}</select>
@@ -3638,6 +3751,7 @@ function submitPatient(){
     contact: document.getElementById('fContact').value.trim(),
     opFee: document.getElementById('fStatus').value==='Free' ? 0 : Number(document.getElementById('fOpFee').value || 0),
     status: document.getElementById('fStatus').value,
+    opMethod: document.getElementById('fStatus').value==='Paid' ? (document.getElementById('fOpMethod').value || 'Cash') : '',
     doctor,
     suggestedTreatment:'', fee:'', payments:[], nextVisit:'', notes:'',
     createdAt: Date.now()
@@ -3665,6 +3779,7 @@ function addVillageFromForm(){
 }
 function onOpStatusChange(){
   const st = document.getElementById('fStatus').value, fee = document.getElementById('fOpFee');
+  const mw = document.getElementById('fOpMethodWrap'); if(mw) mw.hidden = (st!=='Paid');
   if(st==='Free'){ fee.value = 0; fee.disabled = true; }
   else { fee.disabled = false; if(!Number(fee.value)) fee.value = DATA.settings.opFee; }
 }
@@ -3847,6 +3962,7 @@ function listTable(list, showPrint){
 let QUEUE_ALL = false;
 RENDERERS.queue = function(){
   document.getElementById('mainArea').innerHTML = `
+    ${extAppCard()}
     <div class="page-head"><div><div class="eyebrow">Doctor queue</div><h2>${QUEUE_ALL?'All Patients':'My Patients'}</h2><p>${QUEUE_ALL?'Every patient in the selected branch view, so you can attend a colleague\'s patient if they are not available.':'Patients allocated to you by the front desk.'}</p></div></div>
     <div class="card">
       <div class="toolbar">
@@ -3968,6 +4084,7 @@ function showUpiInModal(id, fromInput){
 function showOpFeeQr(){
   if(!canTakePayment()) return;
   const amt = Number(document.getElementById('fOpFee').value||0);
+  const om = document.getElementById('fOpMethod'); if(om) om.value = 'UPI';
   openModal(`
     <div class="modal-head"><h3>Pay OP fee by UPI</h3><button class="close-x" onclick="closeModal()">✕</button></div>
     ${upiPanelHtml(amt, 'OP fee')}
@@ -4201,8 +4318,9 @@ RENDERERS.dashboard = function(){
   }));
   document.getElementById('mainArea').innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Admin</div><h2>Dashboard</h2><p>${fmtDate(today)}</p></div></div>
+    ${extAppCard()}
     <div class="tiles">
-      ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
+      ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['opdaily','OP Fee Daily','Today: '+money(opdTodayTotal())],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
     </div>
     <div class="stat-grid">
       <div class="stat"><div class="n">${todays.length}</div><div class="l">Patients today</div></div>
@@ -4390,6 +4508,97 @@ function addTreatment(){ const v=document.getElementById('newTreat').value.trim(
 function removeTreatment(i){ DATA.treatments.splice(i,1); saveData(); renderTagLists(); }
 function saveOpFee(){ DATA.settings.opFee = Number(document.getElementById('opFeeInput').value||0); saveData(); alert('OP fee updated.'); }
 
+/* ---- OP Fee: daily collection (admin + receptionist) ---- */
+var OPD = {from:'', to:'', sel:''};
+function opdYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function opdInit(){ const t = todayStr(); if(!OPD.from) OPD.from = t.slice(0,8)+'01'; if(!OPD.to) OPD.to = t; if(!OPD.sel) OPD.sel = t; }
+function opdTodayTotal(){ const t = todayStr(); return visiblePatients().reduce((a,p)=> a + ((p.date===t && p.status==='Paid') ? Number(p.opFee||0) : 0), 0); }
+function opdMethodKey(p){ return ['Cash','UPI','Card','Other'].includes(p.opMethod) ? p.opMethod : 'Not noted'; }
+function opdRows(){
+  opdInit();
+  const days = {};
+  visiblePatients().forEach(p=>{
+    const d = p.date; if(!d || d<OPD.from || d>OPD.to) return;
+    const o = days[d] || (days[d] = {date:d, n:0, paidN:0, paid:0, unpaidN:0, unpaid:0, freeN:0, m:{Cash:0,UPI:0,Card:0,Other:0,'Not noted':0}});
+    const fee = Number(p.opFee||0);
+    o.n++;
+    if(p.status==='Paid'){ o.paidN++; o.paid += fee; o.m[opdMethodKey(p)] += fee; }
+    else if(p.status==='Free'){ o.freeN++; }
+    else { o.unpaidN++; o.unpaid += fee; }
+  });
+  return Object.values(days).sort((a,b)=> b.date.localeCompare(a.date));
+}
+function opdSet(k, v){
+  OPD[k] = v;
+  if(OPD.from && OPD.to && OPD.from > OPD.to){ const x = OPD.from; OPD.from = OPD.to; OPD.to = x; }
+  render();
+}
+function opdQuick(kind){
+  const t = todayStr(), d = new Date();
+  if(kind==='today'){ OPD.from = t; OPD.to = t; OPD.sel = t; }
+  else if(kind==='week'){ d.setDate(d.getDate()-6); OPD.from = opdYmd(d); OPD.to = t; }
+  else { OPD.from = t.slice(0,8)+'01'; OPD.to = t; }
+  render();
+}
+function exportOpDaily(){
+  if(!xlReady()) return;
+  const rows = opdRows().map(o=>({
+    'Date':o.date, 'Patients':o.n, 'Paid (count)':o.paidN,
+    'Cash (₹)':o.m.Cash, 'UPI (₹)':o.m.UPI, 'Card/Other/Not noted (₹)':o.m.Card+o.m.Other+o.m['Not noted'],
+    'Collected (₹)':o.paid, 'Unpaid (count)':o.unpaidN, 'Unpaid (₹)':o.unpaid, 'Free (count)':o.freeN
+  }));
+  if(!rows.length){ alert('No patients in this date range.'); return; }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'OP Fee Daily');
+  XLSX.writeFile(wb, `SmileWell_OP_fee_daily_${OPD.from}_to_${OPD.to}.xlsx`);
+}
+RENDERERS.opdaily = function(){
+  opdInit();
+  const rows = opdRows(), t = todayStr();
+  const sum = k => rows.reduce((a,o)=>a+o[k], 0);
+  const todayRow = rows.find(o=>o.date===t);
+  const other = o => o.m.Card + o.m.Other + o.m['Not noted'];
+  const detail = visiblePatients().filter(p=>p.date===OPD.sel).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const cashT = rows.reduce((a,o)=>a+o.m.Cash,0), upiT = rows.reduce((a,o)=>a+o.m.UPI,0), othT = rows.reduce((a,o)=>a+other(o),0);
+  document.getElementById('mainArea').innerHTML = `
+    <div class="page-head">
+      <div><div class="eyebrow">Collection</div><h2>OP Fee — Daily</h2><p>OP fee collected on each registration day.</p></div>
+      <button class="btn btn-ghost btn-sm" onclick="exportOpDaily()">Export to Excel</button>
+    </div>
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${money(todayRow?todayRow.paid:0)}</div><div class="l">Collected today · ${todayRow?todayRow.paidN:0} paid</div></div>
+      <div class="stat"><div class="n">${money(sum('paid'))}</div><div class="l">Collected in range · ${sum('paidN')} paid</div></div>
+      <div class="stat"><div class="n">${money(sum('unpaid'))}</div><div class="l">OP fee pending · ${sum('unpaidN')} unpaid</div></div>
+      <div class="stat"><div class="n">${sum('n')}</div><div class="l">Patients in range · ${sum('freeN')} free</div></div>
+    </div>
+    <div class="card">
+      <div class="toolbar" style="align-items:flex-end;">
+        <div class="field" style="margin:0;"><label>From</label><input type="date" value="${OPD.from}" onchange="opdSet('from',this.value)"></div>
+        <div class="field" style="margin:0;"><label>To</label><input type="date" value="${OPD.to}" onchange="opdSet('to',this.value)"></div>
+        <button class="btn btn-ghost btn-sm" onclick="opdQuick('today')">Today</button>
+        <button class="btn btn-ghost btn-sm" onclick="opdQuick('week')">Last 7 days</button>
+        <button class="btn btn-ghost btn-sm" onclick="opdQuick('month')">This month</button>
+      </div>
+      ${rows.length ? `<table>
+        <thead><tr><th>Date</th><th>Patients</th><th>Paid</th><th>Cash</th><th>UPI</th><th>Other</th><th>Collected</th><th>Unpaid</th><th>Free</th></tr></thead>
+        <tbody>
+          ${rows.map(o=>`<tr class="rowlink" onclick="OPD.sel='${o.date}';render()" ${o.date===OPD.sel?'style="background:var(--pc);"':''}>
+            <td>${fmtDate(o.date)}${o.date===t?' <span class="pill pill-free">Today</span>':''}</td><td>${o.n}</td><td>${o.paidN}</td>
+            <td>${money(o.m.Cash)}</td><td>${money(o.m.UPI)}</td><td>${money(other(o))}</td>
+            <td><b>${money(o.paid)}</b></td><td>${o.unpaidN?money(o.unpaid)+' <span class="field-note">('+o.unpaidN+')</span>':'—'}</td><td>${o.freeN||'—'}</td></tr>`).join('')}
+          <tr style="font-weight:700;"><td>Total</td><td>${sum('n')}</td><td>${sum('paidN')}</td><td>${money(cashT)}</td><td>${money(upiT)}</td><td>${money(othT)}</td><td>${money(sum('paid'))}</td><td>${money(sum('unpaid'))}</td><td>${sum('freeN')}</td></tr>
+        </tbody></table>
+        <div class="field-note" style="margin-top:10px;">Tap a day to see its patients below. “Other” includes card and older entries where the payment method was not noted.</div>`
+      : `<div class="empty"><b>No patients in this date range</b>Change the dates above.</div>`}
+    </div>
+    <div class="card">
+      <h3>${fmtDate(OPD.sel)} — patients</h3>
+      ${detail.length ? `<table><thead><tr><th>ID</th><th>Name</th><th>Doctor</th><th>OP fee</th><th>Status</th><th>Paid by</th></tr></thead><tbody>
+        ${detail.map(p=>`<tr><td><span class="id-chip">${p.id}</span></td><td>${p.name}</td><td>${docName(p)}</td><td>${money(p.opFee)}</td><td>${opStatusPill(p.status)}</td><td>${p.status==='Paid'?(p.opMethod||'—'):'—'}</td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty"><b>No patients on this day</b>Pick another day from the table above.</div>`}
+    </div>`;
+};
+
 /* ---- Admin: Payment History + Export ---- */
 RENDERERS.history = function(){
   document.getElementById('mainArea').innerHTML = `
@@ -4401,7 +4610,7 @@ RENDERERS.history = function(){
   `;
   const rows = [];
   visiblePatients().forEach(p=>{
-    rows.push({type:'OP Fee', id:p.id, name:p.name, date:p.date, amount:Number(p.opFee||0), status:p.status, method:''});
+    rows.push({type:'OP Fee', id:p.id, name:p.name, date:p.date, amount:Number(p.opFee||0), status:p.status, method:p.opMethod||''});
     (p.payments||[]).forEach((x,i)=> rows.push({type:`Installment ${i+1}`, id:p.id, name:p.name, date:x.date, amount:x.amount, status:'Paid', method:x.method||''}));
   });
   rows.sort((a,b)=> new Date(b.date) - new Date(a.date));
@@ -4422,7 +4631,7 @@ function exportExcel(){
   }));
   const paymentRows = [];
   visiblePatients().forEach(p=>{
-    paymentRows.push({'Patient ID':p.id,'Name':p.name,'Type':'OP Fee','Method':'','Date':p.date,'Amount':p.opFee,'Status':p.status});
+    paymentRows.push({'Patient ID':p.id,'Name':p.name,'Type':'OP Fee','Method':p.opMethod||'','Date':p.date,'Amount':p.opFee,'Status':p.status});
     (p.payments||[]).forEach((x,i)=> paymentRows.push({'Patient ID':p.id,'Name':p.name,'Type':`Installment ${i+1}`,'Method':x.method||'','Date':x.date,'Amount':x.amount,'Status':'Paid'}));
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(patientRows), 'Patients');
