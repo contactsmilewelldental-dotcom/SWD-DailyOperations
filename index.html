@@ -323,6 +323,11 @@
     .topbar{padding:0 28px;}
     .main{max-width:1240px;padding:28px 28px 80px;}
   }
+  .upi-box{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px dashed var(--ol);border-radius:12px;padding:12px;margin-top:10px;}
+  .upi-qr{background:#fff;padding:6px;border-radius:8px;width:150px;height:150px;flex:0 0 auto;line-height:0;}
+  .upi-qr svg{width:100%;height:100%;display:block;}
+  .upi-info{flex:1 1 170px;min-width:150px;}
+  .upi-amt{font-size:22px;font-weight:700;margin-bottom:2px;}
   /* ---------- Print: always black on white, hide the app chrome ---------- */
   .bar.dim{opacity:.45;}
   .bar.zero{opacity:1;}
@@ -4052,7 +4057,7 @@ function upiLink(amount, note){
 }
 function upiQrSvg(link){
   const qr = qrcode(0,'M'); qr.addData(link); qr.make();
-  return qr.createSvgTag({cellSize:6, margin:4, scalable:true});
+  return qr.createSvgTag({cellSize:6, margin:2, scalable:true});
 }
 function upiPanelHtml(amount, note){
   if(!upiConfigured()){
@@ -4110,6 +4115,8 @@ RENDERERS.billing = function(){
     <div class="card">
       <div class="toolbar">
         <input type="text" id="billSearch" placeholder="Search by name or Patient ID" oninput="renderBillingSearch()">
+        <label style="display:flex;gap:6px;align-items:center;font-size:13.5px;cursor:pointer;"><input type="checkbox" id="billPending" onchange="renderBillingSearch()"> Pending only</label>
+        ${canTakePayment()?'<button class="btn btn-ghost btn-sm" onclick="exportPendingPdf()">Pending list (PDF)</button>':''}
       </div>
       <div id="billResults"></div>
     </div>
@@ -4120,10 +4127,12 @@ function renderBillingSearch(){
   const q = (document.getElementById('billSearch').value||'').toLowerCase();
   let list = visiblePatients();
   list = list.filter(p=> !q || p.name.toLowerCase().includes(q) || (p.nameTe||'').toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
-  list = list.sort((a,b)=>b.createdAt-a.createdAt).slice(0,25);
+  const pend = !!(document.getElementById('billPending') && document.getElementById('billPending').checked);
+  if(pend){ list = list.filter(p=>balanceOf(p)>0).sort((a,b)=>balanceOf(b)-balanceOf(a)).slice(0,200); }
+  else { list = list.sort((a,b)=>b.createdAt-a.createdAt).slice(0,25); }
   const el = document.getElementById('billResults');
   if(!list.length){ el.innerHTML = `<div class="empty"><b>No matches</b>Try a different name or ID.</div>`; return; }
-  el.innerHTML = `<table><thead><tr><th>ID</th><th>Name</th><th>Fee</th><th>Paid</th><th>Balance</th><th></th></tr></thead><tbody>
+  el.innerHTML = (pend ? `<div class="field-note" style="margin:0 0 10px;font-size:13px;">${list.length} patient${list.length===1?'':'s'} with pending balance · total ${money(list.reduce((a,p)=>a+balanceOf(p),0))}</div>` : '') + `<table><thead><tr><th>ID</th><th>Name</th><th>Fee</th><th>Paid</th><th>Balance</th><th></th></tr></thead><tbody>
     ${list.map(p=>`<tr>
       <td><span class="id-chip">${p.id}</span></td><td>${p.name}${teName(p)}</td>
       <td>${p.fee?money(p.fee):'—'}</td><td>${money(paidSoFar(p))}</td>
@@ -4598,6 +4607,92 @@ RENDERERS.opdaily = function(){
       </tbody></table>` : `<div class="empty"><b>No patients on this day</b>Pick another day from the table above.</div>`}
     </div>`;
 };
+
+/* ---- Pending payments list: PDF ---- */
+function loadScriptOnce(src){
+  return new Promise((res, rej)=>{
+    const old = document.querySelector('script[data-lib="'+src+'"]');
+    if(old && old.dataset.done){ return res(); }
+    const sc = old || document.createElement('script');
+    sc.onload = ()=>{ sc.dataset.done = '1'; res(); };
+    sc.onerror = ()=>{ sc.remove(); rej(new Error('load failed')); };
+    if(!old){ sc.src = src; sc.dataset.lib = src; document.head.appendChild(sc); }
+  });
+}
+async function ensurePdfLib(){
+  if(!(window.jspdf && window.jspdf.jsPDF)) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  if(typeof new window.jspdf.jsPDF().autoTable !== 'function') await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+}
+function pendingLists(){
+  const all = visiblePatients();
+  const fee = all.filter(p=>balanceOf(p)>0).sort((a,b)=>balanceOf(b)-balanceOf(a));
+  const op = all.filter(p=>p.status==='Unpaid' && Number(p.opFee||0)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  return {fee, op};
+}
+function lastPayDate(p){ const x = p.payments||[]; return x.length ? x[x.length-1].date : p.date; }
+async function exportPendingPdf(){
+  if(!canTakePayment()) return;
+  const {fee, op} = pendingLists();
+  if(!fee.length && !op.length){ alert('No pending payments right now.'); return; }
+  snack('Preparing PDF…');
+  try{ await ensurePdfLib(); }
+  catch(e){ printPendingFallback(fee, op); return; }
+  const doc = new window.jspdf.jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  const rs = n => 'Rs. ' + Number(n||0).toLocaleString('en-IN');
+  const clinic = (DATA.settings && DATA.settings.clinicName) || 'Smile Well Dental';
+  const now = new Date();
+  const stamp = now.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) + ' ' + now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const totBal = fee.reduce((a,p)=>a+balanceOf(p),0), totFee = fee.reduce((a,p)=>a+Number(p.fee||0),0), totPaid = fee.reduce((a,p)=>a+paidSoFar(p),0);
+  const totOp = op.reduce((a,p)=>a+Number(p.opFee||0),0);
+  doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text(clinic, 14, 16);
+  doc.setFontSize(12); doc.text('Pending Payments Report', 14, 23);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(90);
+  doc.text('Generated: ' + stamp, 283, 16, {align:'right'});
+  doc.text(`Treatment fee pending: ${rs(totBal)} from ${fee.length} patient${fee.length===1?'':'s'}` + (op.length ? `   |   OP fee not collected: ${rs(totOp)} from ${op.length}` : ''), 14, 29);
+  doc.setTextColor(0);
+  let y = 34;
+  const head = {fillColor:[15,122,104], textColor:255, fontStyle:'bold'};
+  const alt = {fillColor:[238,245,243]};
+  if(fee.length){
+    doc.autoTable({
+      startY: y, theme:'grid', styles:{fontSize:8.5, cellPadding:2, lineColor:[205,218,214], lineWidth:0.1}, headStyles:head, alternateRowStyles:alt,
+      head:[['#','Patient ID','Name','Contact','Doctor','Total fee','Paid','Balance','Last payment']],
+      body: fee.map((p,i)=>[i+1, p.id, p.name, p.contact||'', docName(p,'') || '', rs(p.fee), rs(paidSoFar(p)), rs(balanceOf(p)), fmtDate(lastPayDate(p))]),
+      foot:[['','','Total','','', rs(totFee), rs(totPaid), rs(totBal), '']],
+      showFoot:'lastPage', footStyles:{fillColor:[221,233,229], textColor:0, fontStyle:'bold'},
+      columnStyles:{0:{cellWidth:9},5:{halign:'right'},6:{halign:'right'},7:{halign:'right',fontStyle:'bold'}},
+      margin:{left:14,right:14}
+    });
+    y = doc.lastAutoTable.finalY + 10;
+  }
+  if(op.length){
+    if(y > 160){ doc.addPage(); y = 16; }
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('OP fee not yet collected', 14, y); doc.setFont('helvetica','normal');
+    doc.autoTable({
+      startY: y + 3, theme:'grid', styles:{fontSize:8.5, cellPadding:2, lineColor:[205,218,214], lineWidth:0.1}, headStyles:head, alternateRowStyles:alt,
+      head:[['#','Patient ID','Name','Contact','Registered on','OP fee']],
+      body: op.map((p,i)=>[i+1, p.id, p.name, p.contact||'', fmtDate(p.date), rs(p.opFee)]),
+      foot:[['','','Total','','', rs(totOp)]], showFoot:'lastPage', footStyles:{fillColor:[221,233,229], textColor:0, fontStyle:'bold'},
+      columnStyles:{0:{cellWidth:9},5:{halign:'right'}}, margin:{left:14,right:14}
+    });
+  }
+  const pages = doc.internal.getNumberOfPages();
+  for(let i=1;i<=pages;i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`Page ${i} of ${pages}`, 283, 204, {align:'right'}); }
+  doc.save(`SmileWell_pending_payments_${todayStr()}.pdf`);
+}
+/* If the PDF library cannot load (offline), fall back to the browser's print dialog -> "Save as PDF". */
+function printPendingFallback(fee, op){
+  const esc = v => String(v==null?'':v).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const area = document.getElementById('printArea'); area.className = '';
+  area.innerHTML = `<div class="print-doc"><h2>Pending Payments Report</h2><p>${esc(todayStr())}</p>
+    ${fee.length?`<table><thead><tr><th>#</th><th>ID</th><th>Name</th><th>Contact</th><th>Total fee</th><th>Paid</th><th>Balance</th></tr></thead><tbody>
+      ${fee.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${esc(p.contact||'')}</td><td>${money(p.fee)}</td><td>${money(paidSoFar(p))}</td><td>${money(balanceOf(p))}</td></tr>`).join('')}
+    </tbody></table>`:''}
+    ${op.length?`<h3 style="margin-top:18px;">OP fee not yet collected</h3><table><thead><tr><th>#</th><th>ID</th><th>Name</th><th>Date</th><th>OP fee</th></tr></thead><tbody>
+      ${op.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${fmtDate(p.date)}</td><td>${money(p.opFee)}</td></tr>`).join('')}
+    </tbody></table>`:''}</div>`;
+  window.print();
+}
 
 /* ---- Admin: Payment History + Export ---- */
 RENDERERS.history = function(){
