@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn()   { return request.auth != null; }
+    function staffRef()   { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function hasStaffDoc(){ return signedIn() && exists(staffRef()); }
+    function staffData()  { return get(staffRef()).data; }
+    function isActive()   { return staffData().get('active', true) != false; }
+    function isStaff()    { return hasStaffDoc() && isActive(); }
+
+    // The first five accounts only have "role" (admin, receptionist, doctor1 ...).
+    // Accounts added from Staff & Access also have "type" (admin / receptionist / doctor).
+    function kind()       { return staffData().get('type', staffData().role); }
+    function isAdmin()    { return isStaff() && (kind() == 'admin' || staffData().role == 'admin'); }
+    function isReception(){ return isStaff() && kind() == 'receptionist'; }
+
+    // Each person can read their own staff record. Only an admin can create or change staff records.
+    match /staff/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // Settings, villages, treatments, branches, patient ID counters
+    match /clinic/{docId} {
+      allow read: if isStaff();
+      allow create, update: if isAdmin() || isReception();
+      allow delete: if false;
+    }
+
+    // Patients. Total treatment fee: once entered, only an admin can change it. Only an admin can delete.
+    match /patients/{patientId} {
+      allow read: if isStaff();
+      allow create: if isStaff();
+      allow update: if isStaff() && (
+        isAdmin()
+        || !('fee' in resource.data)
+        || resource.data.fee == ''
+        || resource.data.fee == 0
+        || request.resource.data.fee == resource.data.fee
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}
