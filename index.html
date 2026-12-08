@@ -328,6 +328,12 @@
   .upi-qr svg{width:100%;height:100%;display:block;}
   .upi-info{flex:1 1 170px;min-width:150px;}
   .upi-amt{font-size:22px;font-weight:700;margin-bottom:2px;}
+  .sug{position:absolute;left:0;right:0;top:calc(100% - 2px);z-index:30;background:var(--s1);border:1px solid var(--olv);border-radius:12px;box-shadow:var(--e2);max-height:320px;overflow-y:auto;padding:4px;}
+  .sug .it{padding:9px 12px;border-radius:8px;cursor:pointer;}
+  .sug .it:hover,.sug .it.on{background:var(--pc);color:var(--opc);}
+  .sug .it b{font-weight:600;}
+  .sug .it .sub{font-size:12px;opacity:.8;margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  .sug .tip{padding:6px 12px 4px;font-size:11.5px;color:var(--ink-soft);}
   /* ---------- Print: always black on white, hide the app chrome ---------- */
   .bar.dim{opacity:.45;}
   .bar.zero{opacity:1;}
@@ -3740,7 +3746,10 @@ RENDERERS.reception = function(){
       <div class="grid2">
         <div class="field"><label>Date of entry *</label><input type="date" id="fDate" value="${todayStr()}"></div>
         <div class="field"><label>Branch *</label><select id="fBranch" ${mine?'disabled':''} onchange="refreshDoctorOpts()">${branchOpts}</select></div>
-        <div class="field"><label>Name *</label><input type="text" id="fName" placeholder="Patient's full name"></div>
+        <div class="field" style="position:relative;"><label>Name *</label><input type="text" id="fName" placeholder="Patient's full name" autocomplete="off" oninput="nameSuggest()" onkeydown="sugKey(event)" onblur="setTimeout(sugClose,150)">
+          <div id="nameSug" class="sug" hidden></div>
+          <div class="field-note" id="nameHint" hidden></div>
+        </div>
         <div class="field"><label>Age *</label><input type="number" id="fAge" min="0" placeholder="e.g. 34"></div>
         <div class="field"><label>Gender *</label>
           <select id="fGender"><option value="">Select</option><option value="Male">Male</option><option value="Female">Female</option><option value="Boy">Boy (under 10 years)</option><option value="Girl">Girl (under 10 years)</option><option value="Other">Other</option></select>
@@ -3788,6 +3797,59 @@ function renderRecentList(){
       <td><button class="btn btn-ghost btn-sm" onclick="printEntryForm('${p.id}')">Print</button></td>
     </tr>`).join('')}
   </tbody></table>`;
+}
+
+/* ---- Patient Entry: name suggestions (returning patients) ---- */
+var SUG = {list:[], idx:-1};
+function sugClose(){ const b = document.getElementById('nameSug'); if(b){ b.hidden = true; b.innerHTML = ''; } SUG.list = []; SUG.idx = -1; }
+function nameSuggest(){
+  const inp = document.getElementById('fName'), box = document.getElementById('nameSug');
+  if(!inp || !box) return;
+  const hint = document.getElementById('nameHint'); if(hint) hint.hidden = true;
+  const q = inp.value.trim().toLowerCase();
+  if(q.length < 2){ sugClose(); return; }
+  const rank = p=>{
+    const n = String(p.name||'').toLowerCase(), t = String(p.nameTe||'').toLowerCase();
+    if(n.startsWith(q) || t.startsWith(q)) return 0;
+    if(n.split(/\s+/).some(w=>w.startsWith(q))) return 1;
+    if(n.includes(q) || t.includes(q)) return 2;
+    return 9;
+  };
+  const seen = {}, hits = [];
+  visiblePatients().slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(p=>{
+    const r = rank(p); if(r>=9) return;
+    const key = String(p.name||'').toLowerCase().trim() + '|' + String(p.contact||'').replace(/\D/g,'').slice(-10);
+    if(seen[key]) return; seen[key] = 1;           // one line per person (newest registration)
+    hits.push({p, r});
+  });
+  hits.sort((a,b)=>a.r-b.r);
+  SUG.list = hits.slice(0,6).map(h=>h.p.id); SUG.idx = -1;
+  if(!SUG.list.length){ sugClose(); return; }
+  box.innerHTML = SUG.list.map((id,i)=>{
+    const p = findPatient(id);
+    const line = [p.age ? p.age+' / '+(p.gender||'') : '', p.address, p.contact].filter(Boolean).join(' · ');
+    return `<div class="it" data-i="${i}" onpointerdown="event.preventDefault();sugPick(${i})"><b>${escAttr(p.name)}</b>${p.nameTe?` <span class="te">${escAttr(p.nameTe)}</span>`:''}<div class="sub"><span>${escAttr(line)}</span><span class="id-chip">${escAttr(p.id)}</span></div></div>`;
+  }).join('') + '<div class="tip">Tap a returning patient to fill in their details, or keep typing for a new patient.</div>';
+  box.hidden = false;
+}
+function sugPick(i){
+  const p = findPatient(SUG.list[i]); if(!p) return;
+  const set = (id, v)=>{ const el = document.getElementById(id); if(el) el.value = (v==null ? '' : v); };
+  set('fName', p.name); set('fAge', p.age); set('fGender', p.gender); set('fVillage', p.address); set('fContact', p.contact);
+  sugClose();
+  const h = document.getElementById('nameHint');
+  if(h){ h.hidden = false; h.textContent = 'Returning patient ' + p.id + ' — last registered ' + fmtDate(p.date) + '. Check the OP fee status below.'; }
+}
+function sugKey(ev){
+  const box = document.getElementById('nameSug'); if(!box || box.hidden) return;
+  const items = box.querySelectorAll('.it'); if(!items.length) return;
+  if(ev.key==='ArrowDown' || ev.key==='ArrowUp'){
+    ev.preventDefault();
+    SUG.idx = (SUG.idx + (ev.key==='ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((el,k)=>el.classList.toggle('on', k===SUG.idx));
+    items[SUG.idx].scrollIntoView({block:'nearest'});
+  } else if(ev.key==='Enter' && SUG.idx>=0){ ev.preventDefault(); sugPick(SUG.idx); }
+  else if(ev.key==='Escape'){ sugClose(); }
 }
 
 function submitPatient(){
@@ -3842,6 +3904,7 @@ function submitPatient(){
   document.getElementById('fName').value='';
   document.getElementById('fAge').value='';
   document.getElementById('fContact').value='';
+  sugClose(); { const nh = document.getElementById('nameHint'); if(nh) nh.hidden = true; }
   alert(`Patient saved. ID: ${p.id}`);
 }
 
