@@ -3248,7 +3248,7 @@ function scrubPatient(p){
   return changed;
 }
 function scrubAll(){ if(typeof DATA!=='undefined' && DATA && Array.isArray(DATA.patients)) DATA.patients.forEach(scrubPatient); }
-function byName(k){ if(!k) return ''; const u = (DATA.users||{})[k]; return (u && u.name) || k; }
+function byName(k){ if(!k) return ''; const u = (DATA.users||{})[k]; return (u && u.name) || (typeof roleLabel==='function' ? roleLabel(k) : k); }
 
 /* Auto sign-out after 30 minutes without use (shared computers at the front desk) */
 var IDLE_MS = 30*60*1000, IDLE_WARN_MS = 29*60*1000, IDLE_T = null, IDLE_W = null;
@@ -3506,7 +3506,7 @@ const NAV = {
     {id:'dashboard', label:'Dashboard'},
     {id:'reception', label:'Patient Entry'},
     {id:'billing', label:'Billing'},
-    {id:'opdaily', label:'OP Fee Daily'},
+    {id:'opdaily', label:'Daily Collection'},
     {id:'nextvisits', label:'Next Visits'},
     {id:'editpatients', label:'Edit Patient Details'},
     {id:'whatsapp', label:'WhatsApp'},
@@ -3521,7 +3521,7 @@ const NAV = {
     {id:'patients', label:'Today\'s Patients'},
     {id:'nextvisits', label:'Next Visits'},
     {id:'billing', label:'Billing'},
-    {id:'opdaily', label:'OP Fee Daily'},
+    {id:'opdaily', label:'Daily Collection'},
     {id:'whatsapp', label:'WhatsApp'},
     {id:'journal', label:'Daily Journal & Inventory'},
     {id:'calculator', label:'Calculator'},
@@ -4508,7 +4508,7 @@ RENDERERS.dashboard = function(){
     <div class="page-head"><div><div class="eyebrow">Admin</div><h2>Dashboard</h2><p>${fmtDate(today)}</p></div></div>
     ${extAppCard()}
     <div class="tiles">
-      ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['opdaily','OP Fee Daily','Today: '+money(opdTodayTotal())],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
+      ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['opdaily','Daily Collection','Today: '+money(opdTodayAll())+' collected'],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
     </div>
     <div class="stat-grid">
       <div class="stat"><div class="n">${todays.length}</div><div class="l">Patients today</div></div>
@@ -4702,12 +4702,15 @@ function saveOpFee(){ DATA.settings.opFee = Number(document.getElementById('opFe
 var OPD = {from:'', to:'', sel:''};
 function opdYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function opdInit(){ const t = todayStr(); if(!OPD.from) OPD.from = t.slice(0,8)+'01'; if(!OPD.to) OPD.to = t; if(!OPD.sel) OPD.sel = t; }
-function opdTodayTotal(){ const t = todayStr(); return visiblePatients().reduce((a,p)=> a + ((p.date===t && p.status==='Paid') ? Number(p.opFee||0) : 0), 0); }
+function opdOnlyMine(){ return !!SESSION && !isAdminUser(); }
+function opdOpScope(p){ return !opdOnlyMine() || (!!p.createdBy && p.createdBy===SESSION.role); }
+function opdPayScope(x){ return !opdOnlyMine() || (!!x.by && x.by===SESSION.role); }
+function opdTodayTotal(){ const t = todayStr(); return visiblePatients().filter(opdOpScope).reduce((a,p)=> a + ((p.date===t && p.status==='Paid') ? Number(p.opFee||0) : 0), 0); }
 function opdMethodKey(p){ return ['Cash','UPI','Card','Other'].includes(p.opMethod) ? p.opMethod : 'Not noted'; }
 function opdRows(){
   opdInit();
   const days = {};
-  visiblePatients().forEach(p=>{
+  visiblePatients().filter(opdOpScope).forEach(p=>{
     const d = p.date; if(!d || d<OPD.from || d>OPD.to) return;
     const o = days[d] || (days[d] = {date:d, n:0, paidN:0, paid:0, unpaidN:0, unpaid:0, freeN:0, m:{Cash:0,UPI:0,Card:0,Other:0,'Not noted':0}});
     const fee = Number(p.opFee||0);
@@ -4740,7 +4743,79 @@ function exportOpDaily(){
   if(!rows.length){ alert('No patients in this date range.'); return; }
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'OP Fee Daily');
+  const T = opdTreatment(OPD.sel);
+  if(T.items.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(T.items.map(i=>({'Date':i.x.date,'Patient ID':i.p.id,'Name':i.p.name,'Doctor':docName(i.p)||'','Method':i.x.method||'','Collected by':byName(i.x.by)||'Not recorded','Paid (₹)':i.amt,'Balance now (₹)':Number(i.p.fee||0)>0?balanceOf(i.p):''}))), ('Treatment '+OPD.sel).slice(0,31));
   XLSX.writeFile(wb, `SmileWell_OP_fee_daily_${OPD.from}_to_${OPD.to}.xlsx`);
+}
+function opdCollector(k){
+  if(!k) return {key:'', label:'Not recorded', tag:'Not recorded'};
+  const u = (DATA.users||{})[k];
+  const ty = u ? u.type : (k==='admin' ? 'admin' : k==='receptionist' ? 'receptionist' : /^doctor/.test(k) ? 'doctor' : '');
+  return {key:k, label:byName(k), tag: ty==='receptionist' ? 'Reception' : ty==='doctor' ? 'Doctor' : ty==='admin' ? 'Admin' : 'Not recorded'};
+}
+/* Treatment-fee payments received on one day, with who received them, whose patient they are, and balances */
+function opdTreatment(day){
+  const all = visiblePatients();
+  const items = [], byStaff = {}, byDoc = {}, byType = {Reception:0, Doctor:0, Admin:0, 'Not recorded':0};
+  let total = 0;
+  all.forEach(p=>{
+    (p.payments||[]).forEach(x=>{
+      if(!x || x.date!==day || !opdPayScope(x)) return;
+      const amt = Number(x.amount||0); if(!(amt>0)) return;
+      items.push({p, x, amt}); total += amt;
+      const c = opdCollector(x.by), sk = c.key || '__none';
+      const st = byStaff[sk] || (byStaff[sk] = {label:c.label, tag:c.tag, n:0, amt:0});
+      st.n++; st.amt += amt; byType[c.tag] += amt;
+      const dk = p.doctor || '__none';
+      const dd = byDoc[dk] || (byDoc[dk] = {label: docName(p) || 'Unassigned', pts:{}, amt:0});
+      dd.amt += amt; dd.pts[p.id] = 1;
+    });
+  });
+  items.sort((a,b)=>(a.x.at||0)-(b.x.at||0));
+  const owing = all.filter(p=>balanceOf(p)>0);
+  const opPaid = all.filter(p=>p.date===day && p.status==='Paid' && opdOpScope(p)).reduce((a,p)=>a+Number(p.opFee||0), 0);
+  return {items, total, byStaff, byDoc, byType, opPaid, balance: owing.reduce((a,p)=>a+balanceOf(p),0), balanceN: owing.length};
+}
+function opdPickDay(v){ OPD.sel = v || todayStr(); render(); }
+function opdTodayAll(){ const T = opdTreatment(todayStr()); return T.total + T.opPaid; }
+function opdTreatCard(){
+  const day = OPD.sel, t = todayStr(), T = opdTreatment(day), mine = opdOnlyMine();
+  const label = (day===t ? 'Today · ' : '') + fmtDate(day);
+  const staffRows = Object.values(T.byStaff).sort((a,b)=>b.amt-a.amt);
+  const docRows = Object.values(T.byDoc).sort((a,b)=>b.amt-a.amt);
+  const typeLine = ['Reception','Doctor','Admin','Not recorded'].filter(k=>T.byType[k]>0).map(k=>`<b>${k==='Doctor'?'Doctors':k}</b> ${money(T.byType[k])}`).join(' &nbsp;·&nbsp; ');
+  return `<div class="card">
+    <div class="toolbar" style="justify-content:space-between;align-items:flex-end;">
+      <div><h3 style="margin:0;">${mine?'Your collection':'Treatment fee collection'} — ${label}</h3><div class="field-note">Payments recorded on this day. Tap a day in the table below to change it.</div></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;"><div class="field" style="margin:0;"><label>Day</label><input type="date" value="${day}" onchange="opdPickDay(this.value)"></div><button class="btn btn-ghost btn-sm" onclick="opdPickDay('')">Today</button></div>
+    </div>
+    <div class="stat-grid" style="margin-top:14px;">
+      <div class="stat"><div class="n">${money(T.total)}</div><div class="l">Treatment fee ${mine?'you collected':'collected'} · ${T.items.length} payment${T.items.length===1?'':'s'}</div></div>
+      <div class="stat"><div class="n">${money(T.opPaid)}</div><div class="l">OP fee ${mine?'you collected':'collected'}</div></div>
+      <div class="stat"><div class="n">${money(T.total + T.opPaid)}</div><div class="l">Total ${mine?'you collected':'collected'}</div></div>
+      <div class="stat"><div class="n">${money(T.balance)}</div><div class="l">Treatment balance pending · ${T.balanceN} patient${T.balanceN===1?'':'s'}</div></div>
+    </div>
+    ${T.items.length ? `
+    ${mine ? '' : `<div class="field-note" style="font-size:13px;margin-bottom:12px;">Received by: ${typeLine}</div>`}
+    <div class="${mine?'':'grid2'}">
+      ${mine ? '' : `<div><div style="font-weight:600;margin-bottom:6px;">Collected by</div>
+        <table><thead><tr><th>Staff</th><th>Payments</th><th>Amount</th></tr></thead><tbody>
+          ${staffRows.map(r=>`<tr><td>${escAttr(r.label)} <span class="badge-role">${escAttr(r.tag)}</span></td><td>${r.n}</td><td><b>${money(r.amt)}</b></td></tr>`).join('')}
+          <tr style="font-weight:700;"><td>Total</td><td>${T.items.length}</td><td>${money(T.total)}</td></tr>
+        </tbody></table></div>`}
+      <div><div style="font-weight:600;margin-bottom:6px;">${mine?'Your collection by doctor':'By doctor'} <span class="field-note" style="font-weight:400;">(the patient's doctor)</span></div>
+        <table><thead><tr><th>Doctor</th><th>Patients</th><th>Amount</th></tr></thead><tbody>
+          ${docRows.map(r=>`<tr><td>${escAttr(r.label)}</td><td>${Object.keys(r.pts).length}</td><td><b>${money(r.amt)}</b></td></tr>`).join('')}
+          <tr style="font-weight:700;"><td>Total</td><td>${new Set(T.items.map(i=>i.p.id)).size}</td><td>${money(T.total)}</td></tr>
+        </tbody></table></div>
+    </div>
+    <div style="font-weight:600;margin:18px 0 6px;">Payments received</div>
+    <table><thead><tr><th>Patient</th><th>Doctor</th><th>Method</th><th>Collected by</th><th>Paid</th><th>Balance now</th></tr></thead><tbody>
+      ${T.items.map(i=>`<tr><td><span class="id-chip">${escAttr(i.p.id)}</span> ${escAttr(i.p.name)}</td><td>${escAttr(docName(i.p)||'—')}</td><td>${escAttr(i.x.method||'—')}</td><td>${i.x.by?escAttr(byName(i.x.by)):'—'}</td><td>${money(i.amt)}</td><td>${Number(i.p.fee||0)>0 ? money(balanceOf(i.p)) : '—'}</td></tr>`).join('')}
+    </tbody></table>
+    ${mine ? '' : `<div class="field-note" style="margin-top:8px;">“Not recorded” means the payment was entered before the app started noting who received it.</div>`}`
+    : `<div class="empty"><b>${mine?'You have not recorded any treatment fee payments on this day':'No treatment fee payments on this day'}</b>Payments recorded under Billing appear here.</div>`}
+  </div>`;
 }
 RENDERERS.opdaily = function(){
   opdInit();
@@ -4748,19 +4823,21 @@ RENDERERS.opdaily = function(){
   const sum = k => rows.reduce((a,o)=>a+o[k], 0);
   const todayRow = rows.find(o=>o.date===t);
   const other = o => o.m.Card + o.m.Other + o.m['Not noted'];
-  const detail = visiblePatients().filter(p=>p.date===OPD.sel).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const detail = visiblePatients().filter(p=>p.date===OPD.sel && opdOpScope(p)).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const cashT = rows.reduce((a,o)=>a+o.m.Cash,0), upiT = rows.reduce((a,o)=>a+o.m.UPI,0), othT = rows.reduce((a,o)=>a+other(o),0);
   document.getElementById('mainArea').innerHTML = `
     <div class="page-head">
-      <div><div class="eyebrow">Collection</div><h2>OP Fee — Daily</h2><p>OP fee collected on each registration day.</p></div>
+      <div><div class="eyebrow">Collection</div><h2>Daily Collection Report</h2><p>Treatment fee payments by day, and OP fee collected on each registration day.</p></div>
       <button class="btn btn-ghost btn-sm" onclick="exportOpDaily()">Export to Excel</button>
     </div>
+    ${opdOnlyMine() ? '<div class="field-note" style="margin:-6px 0 14px;font-size:13px;">This page shows only the fees you collected.</div>' : ''}
     <div class="stat-grid">
       <div class="stat"><div class="n">${money(todayRow?todayRow.paid:0)}</div><div class="l">Collected today · ${todayRow?todayRow.paidN:0} paid</div></div>
       <div class="stat"><div class="n">${money(sum('paid'))}</div><div class="l">Collected in range · ${sum('paidN')} paid</div></div>
       <div class="stat"><div class="n">${money(sum('unpaid'))}</div><div class="l">OP fee pending · ${sum('unpaidN')} unpaid</div></div>
       <div class="stat"><div class="n">${sum('n')}</div><div class="l">Patients in range · ${sum('freeN')} free</div></div>
     </div>
+    ${opdTreatCard()}
     <div class="card">
       <div class="toolbar" style="align-items:flex-end;">
         <div class="field" style="margin:0;"><label>From</label><input type="date" value="${OPD.from}" onchange="opdSet('from',this.value)"></div>
