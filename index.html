@@ -2899,6 +2899,16 @@ function fbListen(){
     const j = JSON.stringify(fbConfigDoc());
     if(j !== FB_SAVED.__config){ FB_SAVED.__config = j; setCache(DATA); fbAutoRender(); }
   }, err=>console.warn('config listener', err)));
+  FB_UNSUBS.push(fbDb.collection('clinic').where('kind','==','handover').onSnapshot(snap=>{
+    let changed = false; const list = HO();
+    snap.docChanges().forEach(ch=>{
+      const h = scrubHandover(ch.doc.data()); if(!h || !h.id) return;
+      const i = list.findIndex(x=>x.id===h.id);
+      if(ch.type==='removed'){ if(i>=0){ list.splice(i,1); changed = true; } return; }
+      if(i>=0){ if(JSON.stringify(list[i])!==JSON.stringify(h)){ list[i] = h; changed = true; } } else { list.push(h); changed = true; }
+    });
+    if(changed){ setCache(DATA); fbAutoRender(); }
+  }, err=>console.warn('handover listener', err)));
 }
 async function fbStart(expectedRole){
   const user = fbAuth.currentUser;
@@ -3247,7 +3257,7 @@ function scrubPatient(p){
   });
   return changed;
 }
-function scrubAll(){ if(typeof DATA!=='undefined' && DATA && Array.isArray(DATA.patients)) DATA.patients.forEach(scrubPatient); }
+function scrubAll(){ if(typeof DATA!=='undefined' && DATA){ if(Array.isArray(DATA.patients)) DATA.patients.forEach(scrubPatient); if(Array.isArray(DATA.handovers)) DATA.handovers.forEach(scrubHandover); } }
 function byName(k){ if(!k) return ''; const u = (DATA.users||{})[k]; return (u && u.name) || (typeof roleLabel==='function' ? roleLabel(k) : k); }
 
 /* Auto sign-out after 30 minutes without use (shared computers at the front desk) */
@@ -3267,7 +3277,7 @@ function downloadBackup(){
   const users = {};
   Object.keys(DATA.users||{}).forEach(k=>{ const u = DATA.users[k]; users[k] = {name:u.name, type:u.type, branch:u.branch, active:u.active}; });
   const payload = {app:'SmileWell', version:1, exportedAt:new Date().toISOString(), counts:{patients:DATA.patients.length},
-    settings:DATA.settings, villages:DATA.villages, treatments:DATA.treatments, idCounter:DATA.idCounter, users, patients:DATA.patients};
+    settings:DATA.settings, villages:DATA.villages, treatments:DATA.treatments, idCounter:DATA.idCounter, users, patients:DATA.patients, handovers:DATA.handovers||[]};
   const blob = new Blob([JSON.stringify(payload, null, 1)], {type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `SmileWell_backup_${todayStr()}.json`;
@@ -4508,7 +4518,7 @@ RENDERERS.dashboard = function(){
     <div class="page-head"><div><div class="eyebrow">Admin</div><h2>Dashboard</h2><p>${fmtDate(today)}</p></div></div>
     ${extAppCard()}
     <div class="tiles">
-      ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['opdaily','Daily Collection','Today: '+money(opdTodayAll())+' collected'],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
+      ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['opdaily','Daily Collection','Today: '+money(opdTodayAll())+' collected'+(opdCashOutstanding()>0?' · '+money(opdCashOutstanding())+' cash with staff':'')],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
     </div>
     <div class="stat-grid">
       <div class="stat"><div class="n">${todays.length}</div><div class="l">Patients today</div></div>
@@ -4817,6 +4827,154 @@ function opdTreatCard(){
     : `<div class="empty"><b>${mine?'You have not recorded any treatment fee payments on this day':'No treatment fee payments on this day'}</b>Payments recorded under Billing appear here.</div>`}
   </div>`;
 }
+/* ===================== CASH HANDOVER (staff -> admin) ===================== */
+/* Only cash needs handing over: UPI and card money goes straight to the bank. Each handover is its own record
+   (clinic/ho_...), so two people saving at once can never overwrite each other. */
+function HO(){ if(!DATA.handovers) DATA.handovers = []; return DATA.handovers; }
+function scrubHandover(h){
+  if(!h || typeof h!=='object') return h;
+  ['id','kind','day','from','status','receivedBy'].forEach(k=>{ if(typeof h[k]==='string') h[k] = h[k].replace(k==='day' ? /[^0-9\-]/g : /[^A-Za-z0-9_.\-]/g, ''); });
+  ['note','receiveNote'].forEach(k=>{ if(typeof h[k]==='string') h[k] = h[k].replace(/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); });
+  ['amount','receivedAmount','at','receivedAt'].forEach(k=>{ if(h[k]!=null) h[k] = Number(h[k])||0; });
+  return h;
+}
+function saveHandover(h){
+  scrubHandover(h);
+  const list = HO(), i = list.findIndex(x=>x.id===h.id);
+  if(i>=0) list[i] = h; else list.push(h);
+  setCache(DATA);
+  if(FB_ON && fbDb){
+    fbDb.collection('clinic').doc(h.id).set(h).catch(err=>{ snack('Could not save the handover (' + (err.code||err.message) + '). Check your connection and try again.'); });
+  } else { saveData(); }
+}
+/* cash each person actually received, per day */
+function cashLedger(){
+  const L = {};
+  const add = (day, staff, amt)=>{ if(!day || !staff || !(amt>0)) return; const k = day+'|'+staff; (L[k] = L[k] || {day, staff, cash:0}).cash += amt; };
+  visiblePatients().forEach(p=>{
+    if(p.status==='Paid' && p.opMethod==='Cash') add(p.date, p.createdBy, Number(p.opFee||0));
+    (p.payments||[]).forEach(x=>{ if(x && x.method==='Cash') add(x.date, x.by, Number(x.amount||0)); });
+  });
+  return L;
+}
+function cashRows(){
+  const me = opdOnlyMine() ? SESSION.role : null, rows = [];
+  Object.values(cashLedger()).forEach(r=>{
+    if(me && r.staff!==me) return;
+    const u = (DATA.users||{})[r.staff];
+    if((u && u.type==='admin') || (!u && r.staff==='admin')) return;           // the admin keeps their own cash
+    const recs = HO().filter(h=>h.day===r.day && h.from===r.staff);
+    const sum = (list, f)=>list.reduce((a,h)=>a+Number(h[f]||0), 0);
+    const waiting = recs.filter(h=>h.status==='handed'), done = recs.filter(h=>h.status==='received');
+    const handed = sum(recs,'amount'), pending = Math.max(0, r.cash - handed);
+    const row = {day:r.day, staff:r.staff, cash:r.cash, handed, pending, awaiting:sum(waiting,'amount'), received:sum(done,'receivedAmount'), diff:sum(done,'receivedAmount') - sum(done,'amount')};
+    row.state = pending>0 ? (handed>0 ? 'partial' : 'pending') : (row.awaiting>0 ? 'awaiting' : 'received');
+    rows.push(row);
+  });
+  rows.sort((a,b)=> b.day.localeCompare(a.day) || a.staff.localeCompare(b.staff));
+  return rows;
+}
+function opdCashOutstanding(){ return cashRows().reduce((a,r)=>a + r.pending + r.awaiting, 0); }
+function cashPill(r){
+  const m = {pending:['pill-unpaid','Not handed over'], partial:['pill-partial','Partly handed over'], awaiting:['pill-free','Waiting for admin'], received:['pill-paid','Received']}[r.state];
+  const d = r.state==='received' && r.diff!==0 ? ` <span class="pill ${r.diff<0?'pill-unpaid':'pill-partial'}">${r.diff<0?'Short':'Excess'} ${money(Math.abs(r.diff))}</span>` : '';
+  return `<span class="pill ${m[0]}">${m[1]}</span>${d}`;
+}
+function opdCashCard(){
+  const mine = opdOnlyMine(), all = cashRows();
+  const shown = all.filter(r=>r.day===OPD.sel || r.state!=='received').slice(0,40);
+  const selRows = all.filter(r=>r.day===OPD.sel), tot = f=>selRows.reduce((a,r)=>a+r[f],0);
+  const still = all.reduce((a,r)=>a+r.pending,0), waiting = all.reduce((a,r)=>a+r.awaiting,0);
+  const who = r=>escAttr(byName(r.staff));
+  return `<div class="card">
+    <h3 style="margin:0 0 4px;">Cash handover — ${OPD.sel===todayStr()?'Today · ':''}${fmtDate(OPD.sel)}</h3>
+    <div class="field-note" style="margin-bottom:12px;">Only cash needs to be handed over. UPI and card payments go straight to the bank.</div>
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${money(tot('cash'))}</div><div class="l">Cash ${mine?'you collected':'collected'} on this day</div></div>
+      <div class="stat"><div class="n">${money(tot('handed'))}</div><div class="l">Handed over</div></div>
+      <div class="stat"><div class="n">${money(tot('received'))}</div><div class="l">Confirmed received by admin</div></div>
+      <div class="stat"><div class="n">${money(still)}</div><div class="l">${mine?'Still with you':'Still with staff'} (all days)${waiting?` · ${money(waiting)} waiting for admin`:''}</div></div>
+    </div>
+    ${shown.length ? `<table><thead><tr><th>Day</th>${mine?'':'<th>Staff</th>'}<th>Cash collected</th><th>Handed over</th><th>Confirmed</th><th>Pending</th><th>Status</th><th></th></tr></thead><tbody>
+      ${shown.map(r=>`<tr${r.day===OPD.sel?' style="background:var(--pc);"':''}><td>${fmtDate(r.day)}</td>${mine?'':`<td>${who(r)}</td>`}<td>${money(r.cash)}</td><td>${money(r.handed)}</td><td>${money(r.received)}</td><td><b>${money(r.pending)}</b></td><td>${cashPill(r)}</td>
+        <td style="white-space:nowrap;">${mine && r.pending>0 ? `<button class="btn btn-primary btn-sm" onclick="openHandover('${r.day}')">Hand over</button>` : ''}${!mine && r.awaiting>0 ? `<button class="btn btn-primary btn-sm" onclick="openConfirmHandover('${r.day}','${r.staff}')">Confirm received</button> ` : ''}${!mine && r.pending>0 ? `<button class="btn btn-ghost btn-sm" onclick="openAdminReceive('${r.day}','${r.staff}')">Record cash received</button>` : ''}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="field-note" style="margin-top:8px;">Shows the chosen day, plus any earlier day where cash has not been fully received by the admin.</div>`
+    : `<div class="empty"><b>No cash collected on this day</b>Cash payments recorded in Billing and Patient Entry appear here.</div>`}
+  </div>`;
+}
+function openHandover(day){
+  const r = cashRows().find(x=>x.day===day && x.staff===SESSION.role);
+  if(!r || r.pending<=0){ snack('Nothing left to hand over for that day.'); return; }
+  openModal(`
+    <div class="modal-head"><h3>Hand over cash — ${fmtDate(day)}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field-note" style="margin-bottom:12px;font-size:13px;">Cash you collected: <b>${money(r.cash)}</b> · already handed over: <b>${money(r.handed)}</b> · still with you: <b>${money(r.pending)}</b></div>
+    <div class="field"><label>Amount you are handing to the admin (₹)</label><input type="number" id="hoAmt" min="1" max="${r.pending}" value="${r.pending}"></div>
+    <div class="field"><label>Note (optional)</label><input type="text" id="hoNote" maxlength="80"></div>
+    <div id="hoMsg" class="field-note" style="color:var(--er);margin-bottom:8px;"></div>
+    <div style="display:flex;gap:10px;"><button class="btn btn-primary" onclick="doHandover('${day}')">Mark as handed over</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>
+  `);
+}
+function doHandover(day){
+  const r = cashRows().find(x=>x.day===day && x.staff===SESSION.role), msg = document.getElementById('hoMsg');
+  const amt = Number(document.getElementById('hoAmt').value);
+  if(!r || !(amt>0)){ msg.textContent = 'Enter the amount you are handing over.'; return; }
+  if(amt > r.pending){ msg.textContent = 'You cannot hand over more than the cash still with you (' + money(r.pending) + ').'; return; }
+  saveHandover({id:'ho_'+Date.now().toString(36)+'_'+SESSION.role, kind:'handover', day, from:SESSION.role, amount:amt, status:'handed', at:Date.now(), note:document.getElementById('hoNote').value.trim()});
+  closeModal(); snack('Marked as handed over. It will show as received once the admin confirms.'); render();
+}
+function openConfirmHandover(day, staff){
+  if(!isAdminUser()) return;
+  const r = cashRows().find(x=>x.day===day && x.staff===staff); if(!r || r.awaiting<=0) return;
+  openModal(`
+    <div class="modal-head"><h3>Confirm cash received</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field-note" style="margin-bottom:12px;font-size:13px;"><b>${escAttr(byName(staff))}</b> says they handed over <b>${money(r.awaiting)}</b> for ${fmtDate(day)} (cash collected that day: ${money(r.cash)}).</div>
+    <div class="field"><label>Amount you actually received (₹)</label><input type="number" id="hoRecv" min="0" value="${r.awaiting}"></div>
+    <div class="field"><label>Note (optional)</label><input type="text" id="hoRNote" maxlength="80"></div>
+    <div id="hoMsg" class="field-note" style="color:var(--er);margin-bottom:8px;"></div>
+    <div style="display:flex;gap:10px;"><button class="btn btn-primary" onclick="doConfirmHandover('${day}','${staff}')">Confirm received</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>
+  `);
+}
+function doConfirmHandover(day, staff){
+  if(!isAdminUser()) return;
+  const recs = HO().filter(h=>h.day===day && h.from===staff && h.status==='handed'), msg = document.getElementById('hoMsg');
+  const recv = Number(document.getElementById('hoRecv').value), declared = recs.reduce((a,h)=>a+Number(h.amount||0),0);
+  if(!recs.length) { closeModal(); return; }
+  if(!(recv>=0) || document.getElementById('hoRecv').value===''){ msg.textContent = 'Enter the amount you received.'; return; }
+  const note = document.getElementById('hoRNote').value.trim();
+  let left = recv;
+  recs.forEach((h,i)=>{
+    const give = (i===recs.length-1) ? left : Math.min(Number(h.amount||0), left);
+    h.status = 'received'; h.receivedAmount = give; left -= give; h.receivedBy = SESSION.role; h.receivedAt = Date.now(); if(note) h.receiveNote = note;
+    saveHandover(h);
+  });
+  closeModal();
+  const diff = recv - declared;
+  snack(diff===0 ? 'Cash confirmed as received.' : `Confirmed. ${diff<0?'Shortage':'Excess'} of ${money(Math.abs(diff))} recorded.`);
+  render();
+}
+function openAdminReceive(day, staff){
+  if(!isAdminUser()) return;
+  const r = cashRows().find(x=>x.day===day && x.staff===staff); if(!r || r.pending<=0) return;
+  openModal(`
+    <div class="modal-head"><h3>Record cash received</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field-note" style="margin-bottom:12px;font-size:13px;">Cash <b>${escAttr(byName(staff))}</b> collected on ${fmtDate(day)}: <b>${money(r.cash)}</b> · not yet handed over: <b>${money(r.pending)}</b></div>
+    <div class="field"><label>Amount you received (₹)</label><input type="number" id="hoRecv" min="1" max="${r.pending}" value="${r.pending}"></div>
+    <div class="field"><label>Note (optional)</label><input type="text" id="hoRNote" maxlength="80"></div>
+    <div id="hoMsg" class="field-note" style="color:var(--er);margin-bottom:8px;"></div>
+    <div style="display:flex;gap:10px;"><button class="btn btn-primary" onclick="doAdminReceive('${day}','${staff}')">Save</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>
+  `);
+}
+function doAdminReceive(day, staff){
+  if(!isAdminUser()) return;
+  const r = cashRows().find(x=>x.day===day && x.staff===staff), msg = document.getElementById('hoMsg');
+  const amt = Number(document.getElementById('hoRecv').value);
+  if(!r || !(amt>0)){ msg.textContent = 'Enter the amount you received.'; return; }
+  if(amt > r.pending){ msg.textContent = 'That is more than the cash not yet handed over (' + money(r.pending) + ').'; return; }
+  saveHandover({id:'ho_'+Date.now().toString(36)+'_'+staff, kind:'handover', day, from:staff, amount:amt, status:'received', receivedAmount:amt, receivedBy:SESSION.role, at:Date.now(), receivedAt:Date.now(), note:document.getElementById('hoRNote').value.trim()});
+  closeModal(); snack('Cash recorded as received.'); render();
+}
+
 RENDERERS.opdaily = function(){
   opdInit();
   const rows = opdRows(), t = todayStr();
@@ -4838,6 +4996,7 @@ RENDERERS.opdaily = function(){
       <div class="stat"><div class="n">${sum('n')}</div><div class="l">Patients in range · ${sum('freeN')} free</div></div>
     </div>
     ${opdTreatCard()}
+    ${opdCashCard()}
     <div class="card">
       <div class="toolbar" style="align-items:flex-end;">
         <div class="field" style="margin:0;"><label>From</label><input type="date" value="${OPD.from}" onchange="opdSet('from',this.value)"></div>

@@ -22,10 +22,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Settings, villages, treatments, branches, patient ID counters
+    // Settings, villages, treatments, branches, patient ID counters, and cash handover records (kind: 'handover').
+    // A receptionist can record that THEY handed cash over (status 'handed'); only an admin can confirm it as received.
     match /clinic/{docId} {
       allow read: if isStaff();
-      allow create, update: if isAdmin() || isReception();
+      allow create: if isAdmin()
+        || (isReception() && (
+              request.resource.data.get('kind', '') != 'handover'
+              || (request.resource.data.status == 'handed' && request.resource.data.from == staffData().role)
+           ));
+      allow update: if isAdmin()
+        || (isReception()
+            && resource.data.get('kind', '') != 'handover'
+            && request.resource.data.get('kind', '') != 'handover');
       allow delete: if false;
     }
 
