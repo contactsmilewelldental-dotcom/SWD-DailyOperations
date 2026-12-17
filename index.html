@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0f6b5c">
+<meta name="theme-color" content="#0b5d4b">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -22,9 +22,9 @@
   :root{
     color-scheme:light dark;
     /* Material-style palette (matches the SWD Daily Journal app) */
-    --p:#0f7a68;--op:#fff;--pc:#d3efe8;--opc:#00201a;--sc:#d6e8e3;--osc:#0c1f1b;
-    --sf:#eef5f3;--s1:#ffffff;--s2:#e8f1ee;--s3:#dde9e5;
-    --ol:#6f7b78;--olv:#cddad6;--on:#14201d;--onv:#44524e;
+    --p:#0b5d4b;--op:#fff;--pc:#d1f2e1;--opc:#0a3d24;--sc:#dbe5df;--osc:#191c1b;
+    --sf:#f7faf7;--s1:#ffffff;--s2:#f2f4f1;--s3:#e6e9e6;
+    --ol:#6f7975;--olv:#d5dcd8;--on:#191c1b;--onv:#3f4945;
     --er:#ba1a1a;--erc:#ffdad6;--warn:#8a5100;--warnc:#ffeccc;--info:#7a3fa8;--infoc:#f1e4fb;
     --e1:0 1px 3px 1px rgba(0,0,0,.15),0 1px 2px rgba(0,0,0,.3);
     --e2:0 2px 6px 2px rgba(0,0,0,.15),0 1px 2px rgba(0,0,0,.3);
@@ -37,9 +37,9 @@
     --font-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
   }
   @media(prefers-color-scheme:dark){:root{
-    --p:#6fd8c3;--op:#00382f;--pc:#0a4f43;--opc:#c6f5ea;--sc:#2f4a44;--osc:#d4ebe5;
-    --sf:#0c1513;--s1:#131d1a;--s2:#18241f;--s3:#22302b;
-    --ol:#86938f;--olv:#33433e;--on:#e0e8e5;--onv:#bac8c3;
+    --p:#8fd4be;--op:#00382c;--pc:#14463a;--opc:#c1ecd9;--sc:#33403b;--osc:#dbe5df;
+    --sf:#101413;--s1:#171b1a;--s2:#1d201f;--s3:#272b29;
+    --ol:#89938e;--olv:#3a4541;--on:#e0e3e0;--onv:#bfc9c4;
     --er:#ffb4ab;--erc:#93000a;--warn:#ffb95c;--warnc:#5c3a00;--info:#e0bcff;--infoc:#4a2a6e;
   }}
   *{box-sizing:border-box;}
@@ -360,6 +360,78 @@
     .lg-main>div:first-child{display:none;}
     .lg-form h2{font-size:23px;}
   }
+  .nav-badge{margin-left:auto;background:#d93025;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:700;display:inline-grid;place-items:center;}
+  /* ---------- Refinements adopted from the Stitch design ---------- */
+  :root{--acc:#a04028;--accc:#ffdbd0;}
+  @media(prefers-color-scheme:dark){:root{--acc:#ffb4a2;--accc:#832b15;}}
+  body::before{display:none !important;}
+  td,th,.stat .n,.kpi .kv,.upi-amt,.calc-val,.calc-out b,.feestrip b{font-variant-numeric:tabular-nums;}
+  .pill-free{background:var(--s3);color:var(--onv);}
+  .nav-badge{background:#c2593f;color:#fff;}
+  .nav-count{margin-left:auto;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;min-width:22px;height:20px;padding:0 7px;font-size:12px;font-weight:700;display:inline-grid;place-items:center;}
+  .skip{position:absolute;left:-9999px;top:8px;background:var(--p);color:var(--op);padding:10px 16px;border-radius:8px;font-weight:600;z-index:100;text-decoration:none;}
+  .skip:focus{left:8px;}
+  :focus-visible{outline:2px solid var(--p);outline-offset:2px;}
+  .sidebar :focus-visible,.lg-aside :focus-visible{outline-color:#fff;}
+  .pgwrap{flex:1;min-width:0;}
+  .pgwrap #pg{flex:none;line-height:1.2;}
+  .pgdate{font-size:12px;color:var(--ink-soft);margin-top:1px;}
+  /* dashboard KPI cards */
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px;}
+  .kpi{background:var(--s1);border:1px solid var(--olv);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:6px;}
+  .kpi .kh{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--ink-soft);}
+  .kpi .kh svg{width:36px;height:36px;padding:8px;border-radius:10px;background:var(--pc);color:var(--opc);flex:none;}
+  .kpi .kv{font-family:var(--font-display);font-size:30px;font-weight:800;line-height:1.1;}
+  .kpi .ks{font-size:12.5px;color:var(--ink-soft);}
+  .kpi.warn .kh svg{background:var(--accc);color:var(--acc);}
+  .kpi.warn .kv{color:var(--acc);}
+  /* payment window: fee strip, quick amounts, payment mode */
+  .feestrip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+  .feestrip>div{background:var(--s2);border-radius:10px;padding:10px 12px;}
+  .feestrip span{display:block;font-size:12px;color:var(--ink-soft);}
+  .feestrip b{font-size:17px;font-weight:700;}
+  .feestrip .due{background:var(--accc);} .feestrip .due b,.feestrip .due span{color:var(--acc);}
+  .feestrip .clear{background:var(--pc);} .feestrip .clear b,.feestrip .clear span{color:var(--opc);}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .chip{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--ol);background:transparent;color:var(--p);font-weight:600;font-size:13px;}
+  .chip:hover{background:var(--pc);}
+  .seg{display:flex;border:1px solid var(--ol);border-radius:10px;overflow:hidden;}
+  .seg-b{flex:1;height:44px;border:0;border-right:1px solid var(--olv);background:transparent;color:var(--onv);font-weight:600;font-size:13.5px;padding:0 6px;}
+  .seg-b:last-child{border-right:0;}
+  .seg-b.on{background:var(--p);color:var(--op);}
+  /* bottom navigation (phones) */
+  .bottomnav{display:none;}
+  @media(max-width:860px){
+    .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--s1);border-top:1px solid var(--olv);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;box-shadow:0 -2px 10px rgba(16,24,40,.07);}
+    .bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:var(--onv);font-size:11.5px;font-weight:600;padding:4px 2px;min-height:54px;border-radius:12px;}
+    .bn-ic{display:grid;place-items:center;width:56px;height:30px;border-radius:15px;transition:background .12s ease-out;}
+    .bn-ic svg{width:24px;height:24px;}
+    .bn-item.active{color:var(--p);}
+    .bn-item.active .bn-ic{background:var(--pc);}
+    .main{padding-bottom:calc(92px + env(safe-area-inset-bottom));}
+    #calcPanel{bottom:calc(76px + env(safe-area-inset-bottom));}
+    #snack{bottom:calc(88px + env(safe-area-inset-bottom));}
+    #hdrNew{display:none;}
+    .pgdate{display:none;}
+  }
+  /* tables become readable cards on phones */
+  @media(max-width:640px){
+    table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:100%;}
+    table.stack thead{position:absolute;left:-9999px;top:-9999px;}
+    table.stack tr{background:var(--s1);border:1px solid var(--olv);border-radius:12px;padding:8px 12px;margin-bottom:10px;}
+    table.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border:0;text-align:right;}
+    table.stack td::before{content:attr(data-label);color:var(--ink-soft);font-size:12px;font-weight:600;text-align:left;flex:none;}
+    table.stack td[data-label=""]{justify-content:flex-end;flex-wrap:wrap;}
+    table.stack td[data-label=""]::before{display:none;}
+  }
+  @media(pointer:coarse){
+    .btn{min-height:44px;}
+    .btn-sm{min-height:40px;}
+    .ib{width:44px;height:44px;}
+    .nav-item{height:50px;}
+    .field select,.field input{min-height:46px;}
+  }
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important;}}
   /* ---------- Print: always black on white, hide the app chrome ---------- */
   .bar.dim{opacity:.45;}
   .bar.zero{opacity:1;}
@@ -409,6 +481,7 @@
 
 <!-- ============ APP ============ -->
 <div id="app">
+  <a class="skip" href="#mainArea">Skip to main content</a>
   <div id="scrim" onclick="drawer(0)"></div>
   <aside class="sidebar" id="nav" aria-label="Main menu">
     <div class="brand">
@@ -419,7 +492,7 @@
       </div>
     </div>
     <div id="branchViewBox" style="margin:0 8px 12px;"></div>
-    <div id="navItems"></div>
+    <div id="navItems" role="navigation" aria-label="Main menu"></div>
     <div class="sidebar-footer">
       <div id="syncBadge" class="sync-line"></div>
       <div class="who"><b id="whoName"></b><span id="whoRole"></span></div>
@@ -434,16 +507,18 @@
     <header class="topbar">
       <button class="ib" aria-label="Menu" onclick="drawer(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <img class="logo-hd" id="hdrLogo" alt="">
-      <div id="pg"></div>
+      <div class="pgwrap"><div id="pg"></div><div id="pgDate" class="pgdate"></div></div>
       <div class="hdr-right">
+        <button class="btn btn-primary btn-sm" id="hdrNew" onclick="switchView('reception')" hidden>+ New patient</button>
         <button class="ib" aria-label="Calculator" title="Calculator" onclick="toggleCalc()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></button>
         <span id="netChip" class="chip">Online</span>
         <span id="hdrWho" class="hdr-who"></span>
         <button class="btn btn-tonal btn-sm" onclick="logout()">Sign out</button>
       </div>
     </header>
-    <div class="main" id="mainArea"></div>
+    <div class="main" id="mainArea" role="main" tabindex="-1"></div>
   </div>
+  <nav class="bottomnav" id="bottomNav" aria-label="Quick navigation"></nav>
 </div>
 
 <!-- ============ Generic Modal ============ -->
@@ -453,7 +528,7 @@
 
 <!-- ============ Print area ============ -->
 <div id="printArea"></div>
-<div id="snack" hidden></div>
+<div id="snack" hidden role="status" aria-live="polite"></div>
 
 <script>
 /* qrcode-generator 1.4.4 — MIT License — (c) 2009 Kazuhiko Arase — embedded so the UPI QR works offline */
@@ -2904,9 +2979,11 @@ function fbListen(){
     snap.docChanges().forEach(ch=>{
       const h = scrubHandover(ch.doc.data()); if(!h || !h.id) return;
       const i = list.findIndex(x=>x.id===h.id);
+      if(HO_LIVE && !snap.metadata.hasPendingWrites && ch.type!=='removed') hoNotify(i>=0 ? list[i] : null, h);
       if(ch.type==='removed'){ if(i>=0){ list.splice(i,1); changed = true; } return; }
       if(i>=0){ if(JSON.stringify(list[i])!==JSON.stringify(h)){ list[i] = h; changed = true; } } else { list.push(h); changed = true; }
     });
+    HO_LIVE = true;
     if(changed){ setCache(DATA); fbAutoRender(); }
   }, err=>console.warn('handover listener', err)));
 }
@@ -3623,6 +3700,9 @@ function boot(){
   const nav = NAV[navKey];
   const navHtml = nav.map((n,i)=>`<div class="nav-item ${i===0?'active':''}" data-view="${n.id}" onclick="switchView('${n.id}', this)">${navIcon(n.id)}<span>${n.label}</span></div>`).join('');
   document.getElementById('navItems').innerHTML = navHtml;
+  buildBottomNav(navKey);
+  const hn = document.getElementById('hdrNew'); if(hn) hn.hidden = !nav.some(n=>n.id==='reception');
+  const dEl = document.getElementById('pgDate'); if(dEl) dEl.textContent = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
   switchView(nav[0].id);
   updateSyncBadge();
 }
@@ -3641,12 +3721,14 @@ function switchView(id, el){
   else { const match=[...document.querySelectorAll('.nav-item')].find(n=>n.dataset.view===id); if(match) match.classList.add('active'); }
   const lab = (Object.values(NAV).flat().find(n=>n.id===id) || {}).label || '';
   const pg = document.getElementById('pg'); if(pg) pg.textContent = lab;
+  document.querySelectorAll('.nav-item').forEach(n=>{ if(n.classList.contains('active')) n.setAttribute('aria-current','page'); else n.removeAttribute('aria-current'); });
+  syncBottomNav(id);
   drawer(0);
   render();
   window.scrollTo(0,0);
 }
 function render(){
-  scrubAll(); RENDERERS[CURRENT_VIEW] && RENDERERS[CURRENT_VIEW](); updateSyncBadge(); }
+  scrubAll(); RENDERERS[CURRENT_VIEW] && RENDERERS[CURRENT_VIEW](); updateSyncBadge(); setTimeout(updateNavBadges, 0); }
 
 /* ===================== HELPERS ===================== */
 function genPatientId(branch){
@@ -4272,7 +4354,7 @@ function showUpiInModal(id, fromInput){
   const amtEl = document.getElementById('iAmount');
   let amt = Number(amtEl.value||0);
   if(!(amt>0) && !fromInput){ amt = balanceOf(p); if(amt>0) amtEl.value = amt; }
-  const m = document.getElementById('iMethod'); if(m && !fromInput) m.value = 'UPI';
+  const m = document.getElementById('iMethod'); if(m && !fromInput){ m.value = 'UPI'; syncPayMode(); }
   document.getElementById('upiBox').innerHTML = upiPanelHtml(amt, 'Fee '+p.id);
 }
 function showOpFeeQr(){
@@ -4348,12 +4430,12 @@ function openInstallmentModal(id){
   const p = findPatient(id); if(!p) return;
   openModal(`
     <div class="modal-head"><h3>Record payment — ${escAttr(p.name)}${teName(p)}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
-    <div class="field-note" style="margin-bottom:12px;">Total fee: <b>${money(p.fee||0)}</b> · Paid so far: <b>${money(paidSoFar(p))}</b> · Balance: <b>${money(balanceOf(p))}</b></div>
+    <div class="feestrip"><div><span>Total fee</span><b>${money(p.fee||0)}</b></div><div><span>Paid so far</span><b>${money(paidSoFar(p))}</b></div><div class="${balanceOf(p)>0?'due':'clear'}"><span>Balance</span><b>${money(balanceOf(p))}</b></div></div>
     <div class="grid2">
       ${feeFieldsHtml(p)}
-      <div class="field"><label>Amount paid now</label><input type="number" id="iAmount" placeholder="0" oninput="if(document.getElementById('upiBox') && document.getElementById('upiBox').innerHTML) showUpiInModal('${p.id}', true)"></div>
+      <div class="field"><label>Amount paid now</label><input type="number" id="iAmount" placeholder="0" oninput="if(document.getElementById('upiBox') && document.getElementById('upiBox').innerHTML) showUpiInModal('${p.id}', true)">${payChipsHtml(p)}</div>
       <div class="field"><label>Payment date</label><input type="date" id="iDate" value="${todayStr()}"></div>
-      ${canTakePayment()?`<div class="field"><label>Payment method</label><select id="iMethod"><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Card">Card</option><option value="Other">Other</option></select></div>`:''}
+      ${canTakePayment()?`<div class="field"><label>Payment method</label><div class="seg" role="group" aria-label="Payment method">${['Cash','UPI','Card','Other'].map(m=>`<button type="button" class="seg-b${m==='Cash'?' on':''}" data-m="${m}" aria-pressed="${m==='Cash'}" onclick="setPayMode('${m}','${p.id}')">${m==='UPI'?'UPI QR':m}</button>`).join('')}</div><select id="iMethod" hidden><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Card">Card</option><option value="Other">Other</option></select></div>`:''}
       <div class="field"><label>Next visit (optional)</label><input type="date" id="iNext" value="${p.nextVisit||''}"></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:8px;">
@@ -4520,12 +4602,7 @@ RENDERERS.dashboard = function(){
     <div class="tiles">
       ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['opdaily','Daily Collection','Today: '+money(opdTodayAll())+' collected'+(opdCashOutstanding()>0?' · '+money(opdCashOutstanding())+' cash with staff':'')],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
     </div>
-    <div class="stat-grid">
-      <div class="stat"><div class="n">${todays.length}</div><div class="l">Patients today</div></div>
-      <div class="stat"><div class="n">${visiblePatients().length}</div><div class="l">Total patients</div></div>
-      <div class="stat"><div class="n">${money(totalCollected)}</div><div class="l">Total collected</div></div>
-      <div class="stat"><div class="n">${money(pendingBalance)}</div><div class="l">Pending balance</div></div>
-    </div>
+    ${dashKpiHtml(todays, pendingBalance, totalCollected)}
     ${dashChartsHtml()}
     <div class="card">
       <h3>Patients per doctor</h3>
@@ -4880,8 +4957,140 @@ function cashPill(r){
   const d = r.state==='received' && r.diff!==0 ? ` <span class="pill ${r.diff<0?'pill-unpaid':'pill-partial'}">${r.diff<0?'Short':'Excess'} ${money(Math.abs(r.diff))}</span>` : '';
   return `<span class="pill ${m[0]}">${m[1]}</span>${d}`;
 }
+/* ---- Handover confirmation: history, "new" tags, menu badge and live messages ---- */
+function hoSeenKey(){ return 'swd_ho_seen_' + (SESSION ? SESSION.role : ''); }
+function hoSeenSet(){ try{ return new Set(JSON.parse(localStorage.getItem(hoSeenKey()) || '[]')); }catch(e){ return new Set(); } }
+function hoUnseenIds(){
+  if(!SESSION || isAdminUser()) return [];
+  const seen = hoSeenSet();
+  return HO().filter(h=>h.from===SESSION.role && h.status==='received' && !seen.has(h.id)).map(h=>h.id);
+}
+function hoMarkSeen(){
+  if(!SESSION || isAdminUser()) return;
+  const seen = hoSeenSet();
+  HO().forEach(h=>{ if(h.from===SESSION.role && h.status==='received') seen.add(h.id); });
+  try{ localStorage.setItem(hoSeenKey(), JSON.stringify([...seen].slice(-300))); }catch(e){}
+}
+/* ===================== STITCH-INSPIRED UI HELPERS ===================== */
+var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['reception','patients','billing'], doctor:['queue','nextvisits','billing']};
+var BN_LABEL = {dashboard:'Home', reception:'Entry', patients:'Patients', queue:'Patients', nextvisits:'Visits', billing:'Billing'};
+function buildBottomNav(navKey){
+  const el = document.getElementById('bottomNav'); if(!el) return;
+  const ids = (BN_PICK[navKey] || []).filter(id=>NAV[navKey].some(n=>n.id===id));
+  el.innerHTML = ids.map(id=>`<button type="button" class="bn-item" data-view="${id}" onclick="switchView('${id}')"><span class="bn-ic">${navIcon(id)}</span><span>${BN_LABEL[id]||id}</span></button>`).join('')
+    + `<button type="button" class="bn-item" data-view="__more" onclick="drawer(1)"><span class="bn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span>More</span></button>`;
+}
+function syncBottomNav(id){
+  const items = [...document.querySelectorAll('.bn-item')]; let hit = false;
+  items.forEach(b=>{ const on = b.dataset.view===id; if(on) hit = true; b.classList.toggle('active', on); if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  const more = items.find(b=>b.dataset.view==='__more'); if(more) more.classList.toggle('active', !hit);
+}
+/* each table cell gets its column name, so a table can turn into readable cards on a phone */
+function stackTables(){
+  const root = document.getElementById('mainArea'); if(!root) return;
+  root.querySelectorAll('table').forEach(t=>{
+    if(t.dataset.stacked) return;
+    const ths = [...t.querySelectorAll('thead th')]; if(!ths.length) return;
+    ths.forEach(th=>th.setAttribute('scope','col'));
+    const labels = ths.map(th=>th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(tr=>{ [...tr.children].forEach((c,i)=>{ if(labels[i]!==undefined && !c.hasAttribute('data-label')) c.setAttribute('data-label', labels[i]); }); });
+    t.classList.add('stack'); t.dataset.stacked = '1';
+  });
+}
+(function(){ const ma = document.getElementById('mainArea'); if(ma && window.MutationObserver){ let tm; new MutationObserver(()=>{ clearTimeout(tm); tm = setTimeout(stackTables, 0); }).observe(ma, {childList:true, subtree:true}); } })();
+
+/* payment window: quick amounts and payment mode */
+function payChipsHtml(p){
+  const bal = balanceOf(p); if(!(bal>0) || !feeIsLocked(p)) return '';
+  const half = Math.round(bal/2/50)*50, opts = [['Full '+money(bal), bal]];
+  if(bal>=400 && half>0 && half<bal) opts.push(['Half '+money(half), half]);
+  [1000,500].forEach(v=>{ if(v<bal && v!==half && opts.length<4) opts.push([money(v), v]); });
+  return `<div class="chips">${opts.map(o=>`<button type="button" class="chip" onclick="setPayAmt(${o[1]})">${o[0]}</button>`).join('')}</div>`;
+}
+function setPayAmt(v){ const el = document.getElementById('iAmount'); if(!el) return; el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+function syncPayMode(){
+  const m = document.getElementById('iMethod'); if(!m) return;
+  document.querySelectorAll('.seg-b').forEach(b=>{ const on = b.dataset.m===m.value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+}
+function setPayMode(mode, id){
+  const m = document.getElementById('iMethod'); if(!m) return;
+  m.value = mode; syncPayMode();
+  const box = document.getElementById('upiBox');
+  if(mode==='UPI') showUpiInModal(id); else if(box) box.innerHTML = '';
+}
+
+/* dashboard */
+function collectionByMethod(day){
+  const r = {Cash:0, UPI:0, Card:0, Other:0, total:0};
+  const add = (m, a)=>{ if(!(a>0)) return; const k = ['Cash','UPI','Card'].includes(m) ? m : 'Other'; r[k] += a; r.total += a; };
+  visiblePatients().forEach(p=>{
+    if(p.date===day && p.status==='Paid') add(p.opMethod, Number(p.opFee||0));
+    (p.payments||[]).forEach(x=>{ if(x && x.date===day) add(x.method, Number(x.amount||0)); });
+  });
+  return r;
+}
+function dashKpiHtml(todays, pendingBalance, totalCollected){
+  const vp = visiblePatients(), today = todayStr(), tm = dayStr(1);
+  const c = collectionByMethod(today);
+  const parts = ['UPI','Cash','Card','Other'].filter(k=>c[k]>0).map(k=>`${money(c[k])} ${k}`);
+  const owing = vp.filter(p=>balanceOf(p)>0).length;
+  const dueToday = vp.filter(p=>p.nextVisit===today).length, tomorrow = vp.filter(p=>p.nextVisit===tm).length, missed = vp.filter(p=>p.nextVisit && p.nextVisit<today).length;
+  const paidN = todays.filter(p=>p.status==='Paid').length, freeN = todays.filter(p=>p.status==='Free').length, unpaidN = todays.length - paidN - freeN;
+  const k = (title, icon, value, sub, cls)=>`<div class="kpi ${cls||''}"><div class="kh"><span>${title}</span>${navIcon(icon)}</div><div class="kv">${value}</div><div class="ks">${sub}</div></div>`;
+  return `<div class="kpi-grid">
+      ${k("Today's collection", 'opdaily', money(c.total), parts.length ? parts.join(' · ') : 'Nothing collected yet')}
+      ${k('Patients today', 'patients', todays.length, `${paidN} OP paid · ${freeN} free · ${unpaidN} unpaid`)}
+      ${k('Pending balances', 'billing', money(pendingBalance), `${owing} patient${owing===1?'':'s'} with dues`, 'warn')}
+      ${k('Follow-ups due', 'nextvisits', dueToday, `${tomorrow} tomorrow · ${missed} past date`)}
+    </div>
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${vp.length}</div><div class="l">Total patients</div></div>
+      <div class="stat"><div class="n">${money(totalCollected)}</div><div class="l">Total collected (all time)</div></div>
+    </div>`;
+}
+
+/* menu counters */
+function setNavBadge(view, n, cls, title){
+  const el = document.querySelector('.nav-item[data-view="'+view+'"]'); if(!el) return;
+  let b = el.querySelector('.nav-badge, .nav-count');
+  if(n>0){ if(!b){ b = document.createElement('span'); el.appendChild(b); } b.className = cls; b.textContent = n>99 ? '99+' : n; b.title = title || ''; }
+  else if(b){ b.remove(); }
+}
+function updateNavBadges(){
+  if(!SESSION) return;
+  const vp = visiblePatients(), today = todayStr();
+  if(document.querySelector('.nav-item[data-view="opdaily"]'))
+    setNavBadge('opdaily', isAdminUser() ? cashRows().filter(r=>r.awaiting>0).length : hoUnseenIds().length, 'nav-badge', isAdminUser() ? 'Cash handovers waiting for your confirmation' : 'The admin confirmed your cash handover');
+  setNavBadge('billing', vp.filter(p=>balanceOf(p)>0).length, 'nav-count', 'Patients with a pending balance');
+  setNavBadge('nextvisits', vp.filter(p=>p.nextVisit===today).length, 'nav-count', 'Follow-ups due today');
+}
+
+function hoNotify(prev, h){
+  if(!SESSION || !h) return;
+  if(h.status==='received' && prev && prev.status==='handed' && h.from===SESSION.role){
+    snack('Admin confirmed your cash handover of ' + money(h.receivedAmount) + ' for ' + fmtDate(h.day) + '.');
+  } else if(h.status==='handed' && !prev && isAdminUser() && h.from!==SESSION.role){
+    snack(byName(h.from) + ' handed over ' + money(h.amount) + ' cash. It is waiting for your confirmation.');
+  }
+}
+var HO_LIVE = false;
+function hoHistoryHtml(mine, fresh){
+  const fmtT = ms => ms ? new Date(ms).toLocaleString('en-GB', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '—';
+  const hist = HO().filter(h=>!mine || h.from===SESSION.role).slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,15);
+  if(!hist.length) return '';
+  return `<div style="font-weight:600;margin:18px 0 6px;">${mine?'Your handovers':'Recent handovers'}</div>
+    <table><thead><tr><th>Handed over</th>${mine?'':'<th>Staff</th>'}<th>For day</th><th>Amount</th><th>Status</th><th>Confirmed by</th><th>Note</th></tr></thead><tbody>
+    ${hist.map(h=>{
+      const rec = h.status==='received', diff = rec ? Number(h.receivedAmount||0) - Number(h.amount||0) : 0;
+      return `<tr><td>${fmtT(h.at)}</td>${mine?'':`<td>${escAttr(byName(h.from))}</td>`}<td>${fmtDate(h.day)}</td><td>${money(h.amount)}</td>
+        <td>${rec ? `<span class="pill pill-paid">Received ✓</span>${diff!==0 ? ` <span class="pill ${diff<0?'pill-unpaid':'pill-partial'}">${diff<0?'Short':'Excess'} ${money(Math.abs(diff))}</span>` : ''}` : '<span class="pill pill-free">Waiting for admin</span>'}${fresh && fresh.has(h.id) ? ' <span class="pill pill-paid">New</span>' : ''}</td>
+        <td>${rec ? `${escAttr(byName(h.receivedBy))} · ${fmtT(h.receivedAt)}<br><span class="field-note">${money(h.receivedAmount)} received</span>` : '—'}</td>
+        <td>${escAttr([h.note, h.receiveNote].filter(Boolean).join(' · '))}</td></tr>`;
+    }).join('')}
+    </tbody></table>`;
+}
 function opdCashCard(){
-  const mine = opdOnlyMine(), all = cashRows();
+  const mine = opdOnlyMine(), all = cashRows(), fresh = new Set(hoUnseenIds());
   const shown = all.filter(r=>r.day===OPD.sel || r.state!=='received').slice(0,40);
   const selRows = all.filter(r=>r.day===OPD.sel), tot = f=>selRows.reduce((a,r)=>a+r[f],0);
   const still = all.reduce((a,r)=>a+r.pending,0), waiting = all.reduce((a,r)=>a+r.awaiting,0);
@@ -4901,6 +5110,7 @@ function opdCashCard(){
     </tbody></table>
     <div class="field-note" style="margin-top:8px;">Shows the chosen day, plus any earlier day where cash has not been fully received by the admin.</div>`
     : `<div class="empty"><b>No cash collected on this day</b>Cash payments recorded in Billing and Patient Entry appear here.</div>`}
+    ${hoHistoryHtml(mine, fresh)}${hoMarkSeen() || ''}
   </div>`;
 }
 function openHandover(day){
