@@ -441,6 +441,10 @@
     #app,#loginScreen,.modal-bg,#calcPanel,#snack,#scrim{display:none !important;}
     body::before{display:none !important;}
   }
+  .dash-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start;}
+  .quick{display:grid;gap:8px;} .quick .btn{justify-content:flex-start;display:flex;gap:10px;align-items:center;} .quick svg{width:18px;height:18px;}
+  .chip.on{background:var(--teal);color:#fff;}
+  @media (max-width:1000px){.dash-row{grid-template-columns:minmax(0,1fr);}}
 </style>
 </head>
 <body>
@@ -4586,6 +4590,34 @@ function downloadMonthlyData(){
   XLSX.writeFile(wb, 'SmileWell_monthly_data_'+DASH_YEAR+'.xlsx');
 }
 
+var DASH_TREND = 'money';
+function dashTrendHtml(){
+  const isMoney = DASH_TREND==='money';
+  const items = [-6,-5,-4,-3,-2,-1,0].map(n=>{ const d = dayStr(n);
+    return {key:d, label:fmtDate(d).slice(0,6), value: isMoney ? collectionByMethod(d).total : visiblePatients().filter(p=>p.date===d).length}; });
+  const tab = (k,l)=>`<button type="button" class="chip ${DASH_TREND===k?'on':''}" aria-pressed="${DASH_TREND===k}" onclick="DASH_TREND='${k}';render()">${l}</button>`;
+  return `<div class="card"><div class="chart-head"><h3>Last 7 days</h3><div class="chips">${tab('money','Collection')}${tab('visits','Visits')}</div></div>
+    ${barChart(items, Math.max(...items.map(i=>i.value)), null, isMoney?'gold':'blue', isMoney?shortMoney:undefined)}</div>`;
+}
+function dashActionsHtml(){
+  return `<div class="card"><h3>Quick actions</h3><div class="quick">${[['reception','New patient'],['billing','Record payment'],['opdaily','Daily collection'],['nextvisits','Next visits'],['calculator','Calculator']]
+    .map(t=>`<button type="button" class="btn btn-ghost" onclick="switchView('${t[0]}')">${navIcon(t[0])} ${t[1]}</button>`).join('')}</div></div>`;
+}
+function dashQueueHtml(todays){
+  const rows = todays.slice().sort((a,b)=>a.createdAt-b.createdAt).map((p,i)=>{
+    const seen = !!(p.suggestedTreatment || p.notes || p.nextVisit || Number(p.fee)>0), due = balanceOf(p)>0;
+    const st = !seen ? ['pill-free','Waiting'] : due ? ['pill-partial','Ready for billing'] : ['pill-paid','Done'];
+    return `<tr><td>${i+1}</td><td>${escAttr(p.name)}</td><td>${escAttr(docName(p)||'—')}</td><td><span class="pill ${st[0]}">${st[1]}</span></td><td>${due?`<button class="btn btn-ghost btn-sm" onclick="openInstallmentModal('${p.id}')">Collect ${money(balanceOf(p))}</button>`:''}</td></tr>`;
+  }).join('');
+  return `<div class="card"><h3>Today’s queue</h3>${rows?`<table><thead><tr><th>Token</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Payment</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No patients yet today.</div>'}</div>`;
+}
+function dashReceiptsHtml(){
+  const list = [];
+  visiblePatients().forEach(p=>(p.payments||[]).forEach(x=>list.push({p,x})));
+  list.sort((a,b)=>String(b.x.date).localeCompare(String(a.x.date)) || (b.x.at||0)-(a.x.at||0));
+  return `<div class="card"><h3>Recent payments</h3>${list.slice(0,5).map(({p,x})=>`<div class="installment-row"><span>${escAttr(p.name)}<br><small>${fmtDate(x.date)} · ${escAttr(x.method||'—')}</small></span><b>${money(x.amount)}</b><button class="btn btn-ghost btn-sm" onclick="printBillFor('${p.id}')">Print bill</button></div>`).join('')||'<div class="empty">No treatment payments yet.</div>'}</div>`;
+}
+
 /* ---- Admin: Dashboard ---- */
 RENDERERS.dashboard = function(){
   const today = todayStr();
@@ -4599,10 +4631,9 @@ RENDERERS.dashboard = function(){
   document.getElementById('mainArea').innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Admin</div><h2>Dashboard</h2><p>${fmtDate(today)}</p></div></div>
     ${extAppCard()}
-    <div class="tiles">
-      ${[['reception','Patient Entry','Register a new patient'],['billing','Billing','Record payments & print receipts'],['opdaily','Daily Collection','Today: '+money(opdTodayAll())+' collected'+(opdCashOutstanding()>0?' · '+money(opdCashOutstanding())+' cash with staff':'')],['nextvisits','Next Visits','Upcoming appointments'],['calculator','Calculator','Quick fee & discount sums']].map(t=>`<div class="tile" tabindex="0" onclick="switchView('${t[0]}')" onkeydown="if(event.key==='Enter')switchView('${t[0]}')">${navIcon(t[0])}<b>${t[1]}</b><i>${t[2]}</i></div>`).join('')}
-    </div>
     ${dashKpiHtml(todays, pendingBalance, totalCollected)}
+    <div class="dash-row">${dashTrendHtml()}${dashActionsHtml()}</div>
+    <div class="dash-row">${dashQueueHtml(todays)}${dashReceiptsHtml()}</div>
     ${dashChartsHtml()}
     <div class="card">
       <h3>Patients per doctor</h3>
