@@ -3608,6 +3608,7 @@ const NAV = {
     {id:'calculator', label:'Calculator'},
   ],
   receptionist: [
+    {id:'dashboard', label:'Dashboard'},
     {id:'reception', label:'Patient Entry'},
     {id:'patients', label:'Today\'s Patients'},
     {id:'nextvisits', label:'Next Visits'},
@@ -3618,6 +3619,7 @@ const NAV = {
     {id:'calculator', label:'Calculator'},
   ],
   doctor: [
+    {id:'dashboard', label:'Dashboard'},
     {id:'queue', label:'My Patients'},
     {id:'nextvisits', label:'Next Visits'},
     {id:'billing', label:'Billing'},
@@ -4255,7 +4257,7 @@ RENDERERS.queue = function(){
   renderQueueList();
 };
 function renderQueueList(){
-  const el = document.getElementById('queueList'); if(!el) return;
+  const el = document.getElementById('queueList'); if(!el){ if(CURRENT_VIEW==='dashboard') render(); return; }
   const role = SESSION.role;
   const q = (document.getElementById('qSearch').value||'').trim().toLowerCase();
   let list = QUEUE_ALL ? visiblePatients() : visiblePatients().filter(p=>p.doctor===role);
@@ -5003,7 +5005,7 @@ function hoMarkSeen(){
   try{ localStorage.setItem(hoSeenKey(), JSON.stringify([...seen].slice(-300))); }catch(e){}
 }
 /* ===================== STITCH-INSPIRED UI HELPERS ===================== */
-var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['reception','patients','billing'], doctor:['queue','nextvisits','billing']};
+var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['dashboard','reception','patients','billing'], doctor:['dashboard','queue','nextvisits','billing']};
 var BN_LABEL = {dashboard:'Home', reception:'Entry', patients:'Patients', queue:'Patients', nextvisits:'Visits', billing:'Billing'};
 function buildBottomNav(navKey){
   const el = document.getElementById('bottomNav'); if(!el) return;
@@ -5051,6 +5053,43 @@ function setPayMode(mode, id){
 }
 
 /* dashboard */
+/* ---- Reception and doctor dashboards ---- */
+const ADMIN_DASH = RENDERERS.dashboard;
+function roleKpi(title, icon, value, sub){ return `<div class="kpi"><div class="kh"><span>${title}</span>${navIcon(icon)}</div><div class="kv">${value}</div><div class="ks">${sub}</div></div>`; }
+function roleHead(name){ return `<div class="page-head"><div><div class="eyebrow">${name}</div><h2>Dashboard</h2><p>${fmtDate(dayStr(0))}</p></div></div>`; }
+function receptionDash(){
+  const me = SESSION.role, today = dayStr(0), vp = visiblePatients(), todays = vp.filter(p=>p.date===today);
+  const pays = [];
+  vp.forEach(p=>(p.payments||[]).forEach(x=>{ if(x.by===me) pays.push({p,x}); }));
+  pays.sort((a,b)=>String(b.x.date).localeCompare(String(a.x.date)) || (b.x.at||0)-(a.x.at||0));
+  const mine = pays.filter(r=>r.x.date===today).reduce((t,r)=>t+Number(r.x.amount||0),0)
+    + todays.filter(p=>p.createdBy===me && p.status==='Paid').reduce((t,p)=>t+Number(p.opFee||0),0);
+  const owing = vp.filter(p=>balanceOf(p)>0);
+  const acts = [['reception','New patient'],['billing','Record payment'],['opdaily','Cash handover'],['nextvisits','Next visits'],['calculator','Calculator']];
+  return `${roleHead('Reception')}
+    <div class="kpi-grid">${roleKpi('You collected today','opdaily',money(mine),'OP and treatment fees')}${roleKpi('Patients today','patients',todays.length,'Registered today')}${roleKpi('Pending balances','billing',money(owing.reduce((t,p)=>t+balanceOf(p),0)),owing.length+' with dues')}${roleKpi('Follow-ups today','nextvisits',vp.filter(p=>p.nextVisit===today).length,'Next visits due')}</div>
+    <div class="dash-row">${dashQueueHtml(todays)}<div class="card"><h3>Quick actions</h3><div class="quick">${acts.map(a=>`<button type="button" class="btn btn-ghost" onclick="switchView('${a[0]}')">${navIcon(a[0])} ${a[1]}</button>`).join('')}</div></div></div>
+    <div class="card"><h3>Payments you recorded</h3>${pays.slice(0,5).map(({p,x})=>`<div class="installment-row"><span>${escAttr(p.name)}<br><small>${fmtDate(x.date)} · ${escAttr(x.method||'—')}</small></span><b>${money(x.amount)}</b><button class="btn btn-ghost btn-sm" onclick="printBillFor('${p.id}')">Print bill</button></div>`).join('')||'<div class="empty">No payments recorded yet.</div>'}</div>
+    ${extAppCard()}`;
+}
+function doctorDash(){
+  const me = SESSION.role, today = dayStr(0), mine = visiblePatients().filter(p=>p.doctor===me);
+  const todays = mine.filter(p=>p.date===today || p.nextVisit===today).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const seen = p=>p.date!==today ? false : !!(p.suggestedTreatment || p.notes || p.nextVisit || Number(p.fee)>0);
+  const waiting = todays.filter(p=>!seen(p)).length;
+  const next = mine.filter(p=>p.nextVisit>today).sort((a,b)=>a.nextVisit.localeCompare(b.nextVisit)).slice(0,5);
+  return `${roleHead('Doctor')}
+    <div class="kpi-grid">${roleKpi('My patients today','queue',todays.length,'New and follow-up')}${roleKpi('Waiting','queue',waiting,'Not yet recorded')}${roleKpi('Seen','queue',todays.length-waiting,'Details entered')}${roleKpi('Upcoming follow-ups','nextvisits',mine.filter(p=>p.nextVisit>today).length,'After today')}</div>
+    <div class="card"><h3>Today’s patients</h3>${todays.length?`<table><thead><tr><th>Token</th><th>Patient</th><th>Age/Gender</th><th>Visit</th><th>Status</th><th></th></tr></thead><tbody>${todays.map((p,i)=>`<tr><td>${i+1}</td><td>${escAttr(p.name)}</td><td>${escAttr(p.age)} / ${escAttr(p.gender)}</td><td>${p.date===today?'New':'Follow-up'}</td><td><span class="pill ${seen(p)?'pill-paid':'pill-free'}">${seen(p)?'Seen':'Waiting'}</span></td><td><button class="btn btn-primary btn-sm" onclick="openDoctorPanel('${p.id}')">Open</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No patients for you today.</div>'}</div>
+    <div class="card"><h3>Next follow-ups</h3>${next.map(p=>`<div class="installment-row"><span>${escAttr(p.name)}<br><small>${fmtDate(p.nextVisit)}</small></span><button class="btn btn-ghost btn-sm" onclick="openDoctorPanel('${p.id}')">Open</button></div>`).join('')||'<div class="empty">No follow-ups booked.</div>'}</div>
+    ${extAppCard()}`;
+}
+RENDERERS.dashboard = function(){
+  if(isAdminUser()) return ADMIN_DASH();
+  document.getElementById('mainArea').innerHTML = roleType(SESSION.role)==='receptionist' ? receptionDash() : doctorDash();
+  stackTables();
+};
+
 function collectionByMethod(day){
   const r = {Cash:0, UPI:0, Card:0, Other:0, total:0};
   const add = (m, a)=>{ if(!(a>0)) return; const k = ['Cash','UPI','Card'].includes(m) ? m : 'Other'; r[k] += a; r.total += a; };
