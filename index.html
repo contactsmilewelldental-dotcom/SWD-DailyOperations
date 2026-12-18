@@ -432,6 +432,26 @@
     .field select,.field input{min-height:46px;}
   }
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important;}}
+  .bar.green{background:var(--p);}
+  .dash-grid{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:16px;margin-bottom:8px;align-items:start;}
+  .dash-left,.dash-right{min-width:0;}
+  .sect{margin:14px 0 10px;font-size:15px;color:var(--ink-soft);}
+  @media(max-width:1100px){.dash-grid{grid-template-columns:1fr;}.dash-right{order:-1;}}
+  .chip.on{background:var(--p);color:var(--op);border-color:var(--p);}
+  .qrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--olv);flex-wrap:wrap;}
+  .qrow:last-child{border-bottom:0;}
+  .qrow.done{opacity:.85;}
+  .qmain{flex:1;min-width:130px;}
+  .qmain b{font-weight:600;}
+  .qact{display:flex;gap:6px;margin-left:auto;}
+  .qa-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .qa{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--olv);background:var(--s1);border-radius:12px;padding:12px;color:var(--ink);}
+  .qa:hover{background:var(--s2);}
+  .qa svg{width:40px;height:40px;padding:9px;border-radius:10px;background:var(--pc);color:var(--opc);flex:none;}
+  .qa span{flex:1;min-width:0;}
+  .qa b{display:block;font-size:14px;}
+  .qa small{color:var(--ink-soft);font-size:12.5px;}
+  .qa i{font-style:normal;color:var(--ink-soft);font-size:22px;}
   /* ---------- Print: always black on white, hide the app chrome ---------- */
   .bar.dim{opacity:.45;}
   .bar.zero{opacity:1;}
@@ -441,10 +461,6 @@
     #app,#loginScreen,.modal-bg,#calcPanel,#snack,#scrim{display:none !important;}
     body::before{display:none !important;}
   }
-  .dash-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start;}
-  .quick{display:grid;gap:8px;} .quick .btn{justify-content:flex-start;display:flex;gap:10px;align-items:center;} .quick svg{width:18px;height:18px;}
-  .chip.on{background:var(--teal);color:#fff;}
-  @media (max-width:1000px){.dash-row{grid-template-columns:minmax(0,1fr);}}
 </style>
 </head>
 <body>
@@ -3249,6 +3265,7 @@ var NAV_ICONS = {
   settings:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"/>',
   history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   opdaily:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+  todayqueue:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M17 6h4M17 11h4M17 16h4"/>',
   journal:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
   calculator:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>'
 };
@@ -3317,9 +3334,9 @@ document.addEventListener('DOMContentLoaded', showInstallBtn);
    loaded, received from another device, or saved, so a bad entry can never run code on another person's screen. */
 function scrubValue(k, v){
   if(typeof v !== 'string') return v;
-  if(k==='id' || k==='branch' || k==='doctor') return v.replace(/[^A-Za-z0-9_.\-]/g, '');
+  if(k==='id' || k==='branch' || k==='doctor' || k==='qsBy') return v.replace(/[^A-Za-z0-9_.\-]/g, '');
   if(k==='date' || k==='nextVisit') return v.replace(/[^0-9\-]/g, '');
-  if(k==='status' || k==='opMethod' || k==='method') return v.replace(/[^A-Za-z]/g, '');
+  if(k==='status' || k==='opMethod' || k==='method' || k==='qs') return v.replace(/[^A-Za-z]/g, '');
   if(k==='age' || k==='fee' || k==='opFee') return v.replace(/[^0-9.\-]/g, '');
   if(k==='contact') return v.replace(/[^0-9+()\-\s]/g, '');
   return v.replace(/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
@@ -3595,6 +3612,7 @@ function logout(){
 const NAV = {
   admin: [
     {id:'dashboard', label:'Dashboard'},
+    {id:'todayqueue', label:"Today's Queue"},
     {id:'reception', label:'Patient Entry'},
     {id:'billing', label:'Billing'},
     {id:'opdaily', label:'Daily Collection'},
@@ -3608,8 +3626,8 @@ const NAV = {
     {id:'calculator', label:'Calculator'},
   ],
   receptionist: [
-    {id:'dashboard', label:'Dashboard'},
     {id:'reception', label:'Patient Entry'},
+    {id:'todayqueue', label:"Today's Queue"},
     {id:'patients', label:'Today\'s Patients'},
     {id:'nextvisits', label:'Next Visits'},
     {id:'billing', label:'Billing'},
@@ -3619,8 +3637,8 @@ const NAV = {
     {id:'calculator', label:'Calculator'},
   ],
   doctor: [
-    {id:'dashboard', label:'Dashboard'},
     {id:'queue', label:'My Patients'},
+    {id:'todayqueue', label:"Today's Queue"},
     {id:'nextvisits', label:'Next Visits'},
     {id:'billing', label:'Billing'},
     {id:'journal', label:'Daily Journal & Inventory'},
@@ -4257,7 +4275,7 @@ RENDERERS.queue = function(){
   renderQueueList();
 };
 function renderQueueList(){
-  const el = document.getElementById('queueList'); if(!el){ if(CURRENT_VIEW==='dashboard') render(); return; }
+  const el = document.getElementById('queueList'); if(!el) return;
   const role = SESSION.role;
   const q = (document.getElementById('qSearch').value||'').trim().toLowerCase();
   let list = QUEUE_ALL ? visiblePatients() : visiblePatients().filter(p=>p.doctor===role);
@@ -4592,34 +4610,6 @@ function downloadMonthlyData(){
   XLSX.writeFile(wb, 'SmileWell_monthly_data_'+DASH_YEAR+'.xlsx');
 }
 
-var DASH_TREND = 'money';
-function dashTrendHtml(){
-  const isMoney = DASH_TREND==='money';
-  const items = [-6,-5,-4,-3,-2,-1,0].map(n=>{ const d = dayStr(n);
-    return {key:d, label:fmtDate(d).slice(0,6), value: isMoney ? collectionByMethod(d).total : visiblePatients().filter(p=>p.date===d).length}; });
-  const tab = (k,l)=>`<button type="button" class="chip ${DASH_TREND===k?'on':''}" aria-pressed="${DASH_TREND===k}" onclick="DASH_TREND='${k}';render()">${l}</button>`;
-  return `<div class="card"><div class="chart-head"><h3>Last 7 days</h3><div class="chips">${tab('money','Collection')}${tab('visits','Visits')}</div></div>
-    ${barChart(items, Math.max(...items.map(i=>i.value)), null, isMoney?'gold':'blue', isMoney?shortMoney:undefined)}</div>`;
-}
-function dashActionsHtml(){
-  return `<div class="card"><h3>Quick actions</h3><div class="quick">${[['reception','New patient'],['billing','Record payment'],['opdaily','Daily collection'],['nextvisits','Next visits'],['calculator','Calculator']]
-    .map(t=>`<button type="button" class="btn btn-ghost" onclick="switchView('${t[0]}')">${navIcon(t[0])} ${t[1]}</button>`).join('')}</div></div>`;
-}
-function dashQueueHtml(todays){
-  const rows = todays.slice().sort((a,b)=>a.createdAt-b.createdAt).map((p,i)=>{
-    const seen = !!(p.suggestedTreatment || p.notes || p.nextVisit || Number(p.fee)>0), due = balanceOf(p)>0;
-    const st = !seen ? ['pill-free','Waiting'] : due ? ['pill-partial','Ready for billing'] : ['pill-paid','Done'];
-    return `<tr><td>${i+1}</td><td>${escAttr(p.name)}</td><td>${escAttr(docName(p)||'—')}</td><td><span class="pill ${st[0]}">${st[1]}</span></td><td>${due?`<button class="btn btn-ghost btn-sm" onclick="openInstallmentModal('${p.id}')">Collect ${money(balanceOf(p))}</button>`:''}</td></tr>`;
-  }).join('');
-  return `<div class="card"><h3>Today’s queue</h3>${rows?`<table><thead><tr><th>Token</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Payment</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No patients yet today.</div>'}</div>`;
-}
-function dashReceiptsHtml(){
-  const list = [];
-  visiblePatients().forEach(p=>(p.payments||[]).forEach(x=>list.push({p,x})));
-  list.sort((a,b)=>String(b.x.date).localeCompare(String(a.x.date)) || (b.x.at||0)-(a.x.at||0));
-  return `<div class="card"><h3>Recent payments</h3>${list.slice(0,5).map(({p,x})=>`<div class="installment-row"><span>${escAttr(p.name)}<br><small>${fmtDate(x.date)} · ${escAttr(x.method||'—')}</small></span><b>${money(x.amount)}</b><button class="btn btn-ghost btn-sm" onclick="printBillFor('${p.id}')">Print bill</button></div>`).join('')||'<div class="empty">No treatment payments yet.</div>'}</div>`;
-}
-
 /* ---- Admin: Dashboard ---- */
 RENDERERS.dashboard = function(){
   const today = todayStr();
@@ -4632,10 +4622,12 @@ RENDERERS.dashboard = function(){
   }));
   document.getElementById('mainArea').innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Admin</div><h2>Dashboard</h2><p>${fmtDate(today)}</p></div></div>
-    ${extAppCard()}
     ${dashKpiHtml(todays, pendingBalance, totalCollected)}
-    <div class="dash-row">${dashTrendHtml()}${dashActionsHtml()}</div>
-    <div class="dash-row">${dashQueueHtml(todays)}${dashReceiptsHtml()}</div>
+    <div class="dash-grid">
+      <div class="dash-left">${perfCardHtml()}${recentReceiptsHtml()}</div>
+      <div class="dash-right">${queueCardHtml(6)}${quickActionsHtml()}</div>
+    </div>
+    <h3 class="sect">Detailed charts</h3>
     ${dashChartsHtml()}
     <div class="card">
       <h3>Patients per doctor</h3>
@@ -4990,6 +4982,119 @@ function cashPill(r){
   const d = r.state==='received' && r.diff!==0 ? ` <span class="pill ${r.diff<0?'pill-unpaid':'pill-partial'}">${r.diff<0?'Short':'Excess'} ${money(Math.abs(r.diff))}</span>` : '';
   return `<span class="pill ${m[0]}">${m[1]}</span>${d}`;
 }
+/* ===================== TODAY'S QUEUE ===================== */
+var QUEUE_FILTER = 'all', DASH_METRIC = 'money';
+function queueState(p){ return p.qs==='chair' ? 'chair' : (p.qs==='done' ? 'done' : 'waiting'); }
+function queueTokens(){            /* a stable token for each patient registered today, per branch, in order of arrival */
+  const t = todayStr(), by = {}, map = {};
+  DATA.patients.filter(p=>p.date===t).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).forEach(p=>{
+    const b = pBranch(p); by[b] = (by[b]||0) + 1; map[p.id] = 'T-' + String(by[b]).padStart(2,'0');
+  });
+  return map;
+}
+function queueList(){
+  const t = todayStr(); let list = visiblePatients().filter(p=>p.date===t);
+  if(SESSION && roleType(SESSION.role)==='doctor') list = list.filter(p=>p.doctor===SESSION.role);
+  const tok = queueTokens(), rank = {chair:0, waiting:1, done:2};
+  return list.map(p=>({p, st:queueState(p), tok:tok[p.id]||'T-—'})).sort((a,b)=> rank[a.st]-rank[b.st] || (a.p.createdAt||0)-(b.p.createdAt||0));
+}
+function activeQueueCount(){ return queueList().filter(r=>r.st!=='done').length; }
+function minsSince(ms){ return ms ? Math.max(0, Math.round((Date.now()-ms)/60000)) : 0; }
+function fmtMins(m){ return m<60 ? m+'m' : Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'; }
+function setQueue(id, st){
+  const p = findPatient(id); if(!p) return;
+  p.qs = st; p.qsAt = Date.now(); p.qsBy = SESSION ? SESSION.role : '';
+  saveData(); render();
+}
+function queueRowHtml(r){
+  const p = r.p, st = r.st, bal = balanceOf(p);
+  const since = st==='waiting' ? 'Waiting ' + fmtMins(minsSince(p.createdAt)) : st==='chair' ? 'In chair ' + fmtMins(minsSince(p.qsAt)) : 'Finished';
+  const pill = st==='chair' ? '<span class="pill pill-paid">In chair</span>' : st==='waiting' ? '<span class="pill pill-partial">Waiting</span>' : (bal>0 ? '<span class="pill pill-unpaid">Ready for billing</span>' : '<span class="pill pill-free">Completed</span>');
+  let act = '';
+  if(st==='waiting') act = `<button class="btn btn-primary btn-sm" onclick="setQueue('${p.id}','chair')">Call in</button>`;
+  else if(st==='chair') act = `<button class="btn btn-primary btn-sm" onclick="setQueue('${p.id}','done')">Done</button>`;
+  else if(bal>0 && canTakePayment()) act = `<button class="btn btn-primary btn-sm" onclick="openInstallmentModal('${p.id}')">Collect ${money(bal)}</button>`;
+  const undo = st!=='waiting' ? `<button class="btn btn-ghost btn-sm" title="Move back one step" aria-label="Move back one step" onclick="setQueue('${p.id}','${st==='done'?'chair':'waiting'}')">↶</button>` : '';
+  return `<div class="qrow ${st}"><span class="id-chip">${r.tok}</span><div class="qmain"><b>${escAttr(p.name)}</b><div class="field-note">${escAttr(docName(p)||'No doctor')} · ${since}</div></div>${pill}<div class="qact">${act}${undo}</div></div>`;
+}
+function queueCardHtml(limit){
+  const rows = queueList(), active = rows.filter(r=>r.st!=='done').length, show = rows.slice(0, limit||6);
+  return `<div class="card"><div class="chart-head"><h3>Today's queue</h3><span class="pill pill-paid">${active} active</span></div>
+    ${rows.length ? show.map(queueRowHtml).join('') : '<div class="empty"><b>No patients yet today</b>New entries appear here automatically.</div>'}
+    ${rows.length>show.length ? `<button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="switchView('todayqueue')">View all (${rows.length})</button>` : ''}</div>`;
+}
+RENDERERS.todayqueue = function(){
+  const all = queueList(), cnt = k=>all.filter(r=>r.st===k).length;
+  const rows = QUEUE_FILTER==='all' ? all : all.filter(r=>r.st===QUEUE_FILTER);
+  const chip = (k, label, n)=>`<button type="button" class="chip${QUEUE_FILTER===k?' on':''}" onclick="QUEUE_FILTER='${k}';render()">${label} ${n}</button>`;
+  document.getElementById('mainArea').innerHTML = `
+    <div class="page-head"><div><div class="eyebrow">Today</div><h2>Today's Queue</h2><p>${fmtDate(todayStr())} · patients registered today, in order of arrival.</p></div></div>
+    <div class="card">
+      <div class="chips" style="margin:0 0 12px;">${chip('all','All',all.length)}${chip('waiting','Waiting',cnt('waiting'))}${chip('chair','In chair',cnt('chair'))}${chip('done','Done',cnt('done'))}</div>
+      ${rows.length ? rows.map(queueRowHtml).join('') : '<div class="empty"><b>Nobody here</b>Patients registered today appear in this list.</div>'}
+    </div>`;
+};
+
+/* ===================== DASHBOARD PANELS ===================== */
+function perfMonths(){
+  const out = [], now = new Date(), idx = {};
+  for(let i=5;i>=0;i--){
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const o = {key:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), label:MONTHS[d.getMonth()], year:d.getFullYear(), visits:0, money:0};
+    out.push(o); idx[o.key] = o;
+  }
+  visiblePatients().forEach(p=>{ const o = idx[String(p.date||'').slice(0,7)]; if(o) o.visits++; });
+  moneyEvents().forEach(e=>{ const o = idx[String(e.date||'').slice(0,7)]; if(o) o.money += e.amount; });
+  return out;
+}
+function perfCardHtml(){
+  const m = perfMonths(), isMoney = DASH_METRIC==='money', val = o=>isMoney ? o.money : o.visits, total = m.reduce((a,o)=>a+val(o), 0);
+  const best = total ? m.reduce((a,o)=>val(o)>val(a)?o:a, m[0]) : null, cur = m[5], prev = m[4];
+  const chg = val(prev)>0 ? Math.round((val(cur)-val(prev))/val(prev)*100) : null;
+  const items = m.map(o=>({key:o.key, label:o.label, value:val(o)}));
+  return `<div class="card"><div class="chart-head">
+      <div><h3 style="margin:0;">Clinic performance</h3><div class="field-note">Last 6 months · ${VIEW_BRANCH==='all'?'all branches':'selected branch'}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div class="seg" role="group" aria-label="Chart type" style="width:auto;"><button type="button" class="seg-b${isMoney?' on':''}" style="padding:0 14px;height:36px;" onclick="DASH_METRIC='money';render()">Collection</button><button type="button" class="seg-b${isMoney?'':' on'}" style="padding:0 14px;height:36px;" onclick="DASH_METRIC='visits';render()">Patient visits</button></div>
+        <button class="btn btn-ghost btn-sm" onclick="exportPerf6()">Export Excel</button></div></div>
+    ${barChart(items, Math.max(...items.map(i=>i.value), 0), null, isMoney ? 'green' : 'blue', isMoney ? shortMoney : undefined)}
+    <div class="chart-note">6-month total: <b>${isMoney ? money(total) : total}</b>${best ? ` · Best month: <b>${best.label}</b>` : ''}${chg!==null ? ` · This month vs last: <b>${chg>=0?'+':''}${chg}%</b>` : ''}</div></div>`;
+}
+function exportPerf6(){
+  if(!xlReady()) return;
+  const rows = perfMonths().map(o=>({'Month':o.label+' '+o.year, 'Patients':o.visits, 'Collection (₹)':o.money}));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Last 6 months');
+  XLSX.writeFile(wb, 'SmileWell_performance_6_months.xlsx');
+}
+function recentReceiptsHtml(){
+  const ev = [];
+  visiblePatients().forEach(p=>{
+    if(p.status==='Paid' && Number(p.opFee||0)>0) ev.push({at:p.createdAt||0, p, amount:Number(p.opFee), kind:'OP fee', st:'Paid'});
+    (p.payments||[]).forEach(x=>{ const amt = Number(x.amount||0); if(amt>0) ev.push({at:x.at || (Date.parse(String(x.date)+'T12:00:00')||0), p, amount:amt, kind:p.suggestedTreatment || 'Treatment fee', st: balanceOf(p)>0 ? 'Partial' : 'Paid'}); });
+  });
+  ev.sort((a,b)=>b.at-a.at);
+  const rows = ev.slice(0,8);
+  return `<div class="card"><div class="chart-head"><h3>Recent receipts</h3><button class="btn btn-ghost btn-sm" onclick="switchView('billing')">Open billing ledger →</button></div>
+    ${rows.length ? `<table><thead><tr><th>Patient ID</th><th>Patient</th><th>For</th><th>Paid</th><th>Status</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td><span class="id-chip">${escAttr(r.p.id)}</span></td><td>${escAttr(r.p.name)}</td><td>${escAttr(r.kind)}</td><td><b>${money(r.amount)}</b></td><td><span class="pill ${r.st==='Paid'?'pill-paid':'pill-partial'}">${r.st}</span></td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty"><b>No receipts yet</b>Payments you record appear here.</div>'}</div>`;
+}
+function quickActionsHtml(){
+  const vp = visiblePatients(), today = todayStr();
+  const follow = vp.filter(p=>p.nextVisit===today).length, dues = vp.filter(p=>balanceOf(p)>0).length, cash = opdCashOutstanding();
+  const item = (icon, title, sub, click)=>`<button type="button" class="qa" onclick="${click}">${navIcon(icon)}<span><b>${title}</b><small>${sub}</small></span><i aria-hidden="true">›</i></button>`;
+  return `<div class="card"><h3>Quick actions</h3><div class="qa-list">
+    ${item('billing','Record payment','Collect cash or UPI and print a receipt',"switchView('billing')")}
+    ${item('whatsapp','Send WhatsApp reminders', follow+' follow-up'+(follow===1?'':'s')+' due today · '+dues+' with dues',"switchView('whatsapp')")}
+    ${item('opdaily','Daily collection', cash>0 ? money(cash)+' cash still with staff' : 'Day-end summary and cash handover',"switchView('opdaily')")}
+    ${item('journal','Daily Journal & Inventory','Open the other app in a new tab',"switchView('journal')")}
+  </div></div>`;
+}
+/* keep waiting times fresh while the queue or dashboard is on screen */
+setInterval(()=>{
+  if(SESSION && (CURRENT_VIEW==='dashboard' || CURRENT_VIEW==='todayqueue') && !document.hidden && !document.getElementById('modalBg').classList.contains('active')) render();
+}, 60000);
+
 /* ---- Handover confirmation: history, "new" tags, menu badge and live messages ---- */
 function hoSeenKey(){ return 'swd_ho_seen_' + (SESSION ? SESSION.role : ''); }
 function hoSeenSet(){ try{ return new Set(JSON.parse(localStorage.getItem(hoSeenKey()) || '[]')); }catch(e){ return new Set(); } }
@@ -5005,7 +5110,7 @@ function hoMarkSeen(){
   try{ localStorage.setItem(hoSeenKey(), JSON.stringify([...seen].slice(-300))); }catch(e){}
 }
 /* ===================== STITCH-INSPIRED UI HELPERS ===================== */
-var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['dashboard','reception','patients','billing'], doctor:['dashboard','queue','nextvisits','billing']};
+var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['reception','patients','billing'], doctor:['queue','nextvisits','billing']};
 var BN_LABEL = {dashboard:'Home', reception:'Entry', patients:'Patients', queue:'Patients', nextvisits:'Visits', billing:'Billing'};
 function buildBottomNav(navKey){
   const el = document.getElementById('bottomNav'); if(!el) return;
@@ -5053,43 +5158,6 @@ function setPayMode(mode, id){
 }
 
 /* dashboard */
-/* ---- Reception and doctor dashboards ---- */
-const ADMIN_DASH = RENDERERS.dashboard;
-function roleKpi(title, icon, value, sub){ return `<div class="kpi"><div class="kh"><span>${title}</span>${navIcon(icon)}</div><div class="kv">${value}</div><div class="ks">${sub}</div></div>`; }
-function roleHead(name){ return `<div class="page-head"><div><div class="eyebrow">${name}</div><h2>Dashboard</h2><p>${fmtDate(dayStr(0))}</p></div></div>`; }
-function receptionDash(){
-  const me = SESSION.role, today = dayStr(0), vp = visiblePatients(), todays = vp.filter(p=>p.date===today);
-  const pays = [];
-  vp.forEach(p=>(p.payments||[]).forEach(x=>{ if(x.by===me) pays.push({p,x}); }));
-  pays.sort((a,b)=>String(b.x.date).localeCompare(String(a.x.date)) || (b.x.at||0)-(a.x.at||0));
-  const mine = pays.filter(r=>r.x.date===today).reduce((t,r)=>t+Number(r.x.amount||0),0)
-    + todays.filter(p=>p.createdBy===me && p.status==='Paid').reduce((t,p)=>t+Number(p.opFee||0),0);
-  const owing = vp.filter(p=>balanceOf(p)>0);
-  const acts = [['reception','New patient'],['billing','Record payment'],['opdaily','Cash handover'],['nextvisits','Next visits'],['calculator','Calculator']];
-  return `${roleHead('Reception')}
-    <div class="kpi-grid">${roleKpi('You collected today','opdaily',money(mine),'OP and treatment fees')}${roleKpi('Patients today','patients',todays.length,'Registered today')}${roleKpi('Pending balances','billing',money(owing.reduce((t,p)=>t+balanceOf(p),0)),owing.length+' with dues')}${roleKpi('Follow-ups today','nextvisits',vp.filter(p=>p.nextVisit===today).length,'Next visits due')}</div>
-    <div class="dash-row">${dashQueueHtml(todays)}<div class="card"><h3>Quick actions</h3><div class="quick">${acts.map(a=>`<button type="button" class="btn btn-ghost" onclick="switchView('${a[0]}')">${navIcon(a[0])} ${a[1]}</button>`).join('')}</div></div></div>
-    <div class="card"><h3>Payments you recorded</h3>${pays.slice(0,5).map(({p,x})=>`<div class="installment-row"><span>${escAttr(p.name)}<br><small>${fmtDate(x.date)} · ${escAttr(x.method||'—')}</small></span><b>${money(x.amount)}</b><button class="btn btn-ghost btn-sm" onclick="printBillFor('${p.id}')">Print bill</button></div>`).join('')||'<div class="empty">No payments recorded yet.</div>'}</div>
-    ${extAppCard()}`;
-}
-function doctorDash(){
-  const me = SESSION.role, today = dayStr(0), mine = visiblePatients().filter(p=>p.doctor===me);
-  const todays = mine.filter(p=>p.date===today || p.nextVisit===today).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-  const seen = p=>p.date!==today ? false : !!(p.suggestedTreatment || p.notes || p.nextVisit || Number(p.fee)>0);
-  const waiting = todays.filter(p=>!seen(p)).length;
-  const next = mine.filter(p=>p.nextVisit>today).sort((a,b)=>a.nextVisit.localeCompare(b.nextVisit)).slice(0,5);
-  return `${roleHead('Doctor')}
-    <div class="kpi-grid">${roleKpi('My patients today','queue',todays.length,'New and follow-up')}${roleKpi('Waiting','queue',waiting,'Not yet recorded')}${roleKpi('Seen','queue',todays.length-waiting,'Details entered')}${roleKpi('Upcoming follow-ups','nextvisits',mine.filter(p=>p.nextVisit>today).length,'After today')}</div>
-    <div class="card"><h3>Today’s patients</h3>${todays.length?`<table><thead><tr><th>Token</th><th>Patient</th><th>Age/Gender</th><th>Visit</th><th>Status</th><th></th></tr></thead><tbody>${todays.map((p,i)=>`<tr><td>${i+1}</td><td>${escAttr(p.name)}</td><td>${escAttr(p.age)} / ${escAttr(p.gender)}</td><td>${p.date===today?'New':'Follow-up'}</td><td><span class="pill ${seen(p)?'pill-paid':'pill-free'}">${seen(p)?'Seen':'Waiting'}</span></td><td><button class="btn btn-primary btn-sm" onclick="openDoctorPanel('${p.id}')">Open</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No patients for you today.</div>'}</div>
-    <div class="card"><h3>Next follow-ups</h3>${next.map(p=>`<div class="installment-row"><span>${escAttr(p.name)}<br><small>${fmtDate(p.nextVisit)}</small></span><button class="btn btn-ghost btn-sm" onclick="openDoctorPanel('${p.id}')">Open</button></div>`).join('')||'<div class="empty">No follow-ups booked.</div>'}</div>
-    ${extAppCard()}`;
-}
-RENDERERS.dashboard = function(){
-  if(isAdminUser()) return ADMIN_DASH();
-  document.getElementById('mainArea').innerHTML = roleType(SESSION.role)==='receptionist' ? receptionDash() : doctorDash();
-  stackTables();
-};
-
 function collectionByMethod(day){
   const r = {Cash:0, UPI:0, Card:0, Other:0, total:0};
   const add = (m, a)=>{ if(!(a>0)) return; const k = ['Cash','UPI','Card'].includes(m) ? m : 'Other'; r[k] += a; r.total += a; };
@@ -5131,6 +5199,7 @@ function updateNavBadges(){
   const vp = visiblePatients(), today = todayStr();
   if(document.querySelector('.nav-item[data-view="opdaily"]'))
     setNavBadge('opdaily', isAdminUser() ? cashRows().filter(r=>r.awaiting>0).length : hoUnseenIds().length, 'nav-badge', isAdminUser() ? 'Cash handovers waiting for your confirmation' : 'The admin confirmed your cash handover');
+  setNavBadge('todayqueue', activeQueueCount(), 'nav-count', 'Patients waiting or in the chair');
   setNavBadge('billing', vp.filter(p=>balanceOf(p)>0).length, 'nav-count', 'Patients with a pending balance');
   setNavBadge('nextvisits', vp.filter(p=>p.nextVisit===today).length, 'nav-count', 'Follow-ups due today');
 }
