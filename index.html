@@ -452,6 +452,8 @@
   .qa b{display:block;font-size:14px;}
   .qa small{color:var(--ink-soft);font-size:12.5px;}
   .qa i{font-style:normal;color:var(--ink-soft);font-size:22px;}
+  .syncwarn{position:sticky;top:64px;z-index:19;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 16px;background:var(--accc);color:var(--acc);border-bottom:1px solid var(--olv);font-size:13.5px;font-weight:600;}
+  .syncwarn span{flex:1 1 260px;}
   /* ---------- Print: always black on white, hide the app chrome ---------- */
   .bar.dim{opacity:.45;}
   .bar.zero{opacity:1;}
@@ -515,10 +517,12 @@
     <div id="navItems" role="navigation" aria-label="Main menu"></div>
     <div class="sidebar-footer">
       <div id="syncBadge" class="sync-line"></div>
+      <div id="folderLine" class="sync-line" hidden></div>
       <div class="who"><b id="whoName"></b><span id="whoRole"></span></div>
       <div class="side-actions">
         <button class="btn btn-ghost btn-sm" onclick="manualSync()">Sync now</button>
         <button class="btn btn-ghost btn-sm" onclick="openChangePassword()" id="chgPwBtn" hidden>Change password</button>
+        <button class="btn btn-ghost btn-sm" onclick="openFolderBackup()" id="folderBtn" hidden>Folder backup</button>
         <button class="btn btn-tonal btn-sm" onclick="installApp()" id="installBtn" hidden>Install app</button>
       </div>
     </div>
@@ -536,6 +540,7 @@
         <button class="btn btn-tonal btn-sm" onclick="logout()">Sign out</button>
       </div>
     </header>
+    <div id="syncWarn" class="syncwarn" role="alert" hidden></div>
     <div class="main" id="mainArea" role="main" tabindex="-1"></div>
   </div>
   <nav class="bottomnav" id="bottomNav" aria-label="Quick navigation"></nav>
@@ -2898,7 +2903,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_EMAIL_DOMAIN = 'smilewell.dental';   // staff logins are admin@smilewell.dental, doctor1@smilewell.dental ...
 const FB_ON = !!(window.firebase && FIREBASE_CONFIG.apiKey && !/^PASTE/.test(FIREBASE_CONFIG.apiKey));
-let fbAuth = null, fbDb = null, FB_SAVED = {}, FB_QUEUE = Promise.resolve(), FB_UNSUBS = [];
+let fbAuth = null, fbDb = null, FB_SAVED = {}, FB_QUEUE = Promise.resolve(), FB_UNSUBS = [], FB_CFG_OK = false, FB_FAILED = [];
 if(FB_ON){ firebase.initializeApp(FIREBASE_CONFIG); fbAuth = firebase.auth(); fbDb = firebase.firestore(); }
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -2925,49 +2930,96 @@ function fbApplyConfig(c){
   if(typeof c.idCounter==='number' && c.idCounter>=0 && c.idCounter<=999999) DATA.idCounter = Math.max(DATA.idCounter||0, c.idCounter);
 }
 async function fbLoadAll(){
-  const base = defaultData();
-  Object.keys(base.users).forEach(k=>delete base.users[k].password);
-  DATA = base;
+  /* Read everything from the cloud FIRST. If anything fails we throw and keep what is on screen,
+     so a bad connection can never replace the real lists with defaults. */
   const cfg = await fbDb.collection('clinic').doc('config').get();
-  if(cfg.exists){ fbApplyConfig(cfg.data()); FB_SAVED = { __config: JSON.stringify(fbConfigDoc()) }; }
-  else { FB_SAVED = { __config: '' }; }   // first run: config is created on first save
   const snap = await fbDb.collection('patients').get();
+  const prev = DATA, base = defaultData();
+  Object.keys(base.users).forEach(k=>delete base.users[k].password);
+  base.handovers = (prev && prev.handovers) || [];
+  DATA = base;
+  if(cfg.exists){ fbApplyConfig(cfg.data()); FB_SAVED = { __config: JSON.stringify(fbConfigDoc()) }; FB_CFG_OK = true; }
+  else { FB_SAVED = { __config: '' }; FB_CFG_OK = true; }   // no settings saved yet: the admin's first save creates them
   DATA.patients = snap.docs.map(d=>d.data());
   DATA.patients.forEach(p=>{ FB_SAVED[p.id] = JSON.stringify(p); });   // what the server holds
-  scrubAll();   // then clean anything unsafe in memory
-  // keep idCounter ahead of any existing patient number
-  DATA.patients.forEach(p=>{ const m = /-(\d{1,6})$/.exec(String(p.id)); const n = m ? parseInt(m[1],10) : 0; if(n>(DATA.idCounter||0)) DATA.idCounter = n; });   // only the number after the last '-'
+  /* entries made on this device that never reached the cloud come back and are saved again */
+  const dirty = readDirty();
+  Object.keys(dirty).forEach(id=>{ const i = DATA.patients.findIndex(x=>x.id===id); if(i>=0) DATA.patients[i] = dirty[id]; else DATA.patients.push(dirty[id]); });
+  scrubAll();
+  DATA.patients.forEach(p=>{ const m = /-(\d{1,6})$/.exec(String(p.id)); const n = m ? parseInt(m[1],10) : 0; if(n>(DATA.idCounter||0)) DATA.idCounter = n; });
   setCache(DATA);
   SYNC_STATE = 'connected'; SYNC_MSG = 'Synced ' + new Date().toLocaleTimeString();
+  folderSchedule(2500);
 }
+/* ---- entries that are not in the cloud yet are remembered on this device ---- */
+var DIRTY_KEY = 'swd_unsaved_v1';
+function readDirty(){ try{ return JSON.parse(localStorage.getItem(DIRTY_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function writeDirty(o){ try{ if(Object.keys(o).length) localStorage.setItem(DIRTY_KEY, JSON.stringify(o)); else localStorage.removeItem(DIRTY_KEY); }catch(e){} }
+function markDirty(){
+  const d = {};
+  DATA.patients.forEach(p=>{ if(FB_SAVED[p.id] !== JSON.stringify(p)) d[p.id] = p; });
+  writeDirty(d); folderSchedule(); return d;
+}
+function renderSyncBanner(){
+  const el = document.getElementById('syncWarn'); if(!el) return;
+  const n = Object.keys(readDirty()).length;
+  if(!SESSION || !FB_ON || !n){ el.hidden = true; el.innerHTML = ''; return; }
+  const why = FB_FAILED.length ? ' (' + escAttr(FB_FAILED[0].code) + ')' : (SYNC_STATE==='syncing' ? ' — saving…' : '');
+  el.innerHTML = `<span>⚠ ${n} entr${n===1?'y is':'ies are'} saved on this device only and not in the cloud yet${why}. Keep this page open.</span><button class="btn btn-sm btn-primary" onclick="retrySync()">Retry now</button><button class="btn btn-sm btn-ghost" onclick="downloadUnsynced()">Download a copy</button>`;
+  el.hidden = false;
+}
+function retrySync(){ snack('Trying to save again…'); fbPush().then(renderSyncBanner); }
+function downloadUnsynced(){
+  const d = readDirty(), blob = new Blob([JSON.stringify({app:'SmileWell', unsaved:true, exportedAt:new Date().toISOString(), patients:Object.values(d)}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'SmileWell_unsaved_entries_' + todayStr() + '.json';
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+window.addEventListener('beforeunload', e=>{ if(FB_ON && SESSION && Object.keys(readDirty()).length){ e.preventDefault(); e.returnValue = ''; } });
 /* Only changed patients (and settings) are written, so two devices rarely overwrite each other. */
 function fbPush(){
   FB_QUEUE = FB_QUEUE.then(async()=>{
     const ops = [];
-    const cfgJson = JSON.stringify(fbConfigDoc());
-    if(cfgJson !== FB_SAVED.__config) ops.push({ref:fbDb.collection('clinic').doc('config'), json:cfgJson, key:'__config'});
+    /* only the admin ever saves settings, and only after they were read from the cloud in this session */
+    if(isAdminUser() && FB_CFG_OK){
+      const cfgJson = JSON.stringify(fbConfigDoc());
+      if(cfgJson !== FB_SAVED.__config) ops.push({ref:fbDb.collection('clinic').doc('config'), json:cfgJson, key:'__config'});
+    }
     DATA.patients.forEach(p=>{
       const j = JSON.stringify(p);
       if(FB_SAVED[p.id] !== j) ops.push({ref:fbDb.collection('patients').doc(String(p.id)), json:j, key:p.id});
     });
-    if(!ops.length) return;
+    if(!ops.length){ FB_FAILED = []; markDirty(); renderSyncBanner(); return; }
     SYNC_STATE = 'syncing'; updateSyncBadge();
+    const failed = [];
     for(let i=0;i<ops.length;i+=400){
       const chunk = ops.slice(i,i+400), batch = fbDb.batch();
       chunk.forEach(o=>batch.set(o.ref, JSON.parse(o.json)));
-      await batch.commit();
-      chunk.forEach(o=>{ FB_SAVED[o.key] = o.json; });
+      try{
+        await batch.commit();
+        chunk.forEach(o=>{ FB_SAVED[o.key] = o.json; });
+      }catch(err){
+        /* one rejected record must not block the others: save them one by one */
+        for(const o of chunk){
+          try{ await o.ref.set(JSON.parse(o.json)); FB_SAVED[o.key] = o.json; }
+          catch(e2){ console.error(o.key, e2); failed.push({key:o.key, code:(e2 && (e2.code||e2.message)) || 'unknown'}); }
+        }
+      }
     }
-    SYNC_STATE = 'connected'; SYNC_MSG = 'Synced ' + new Date().toLocaleTimeString(); updateSyncBadge();
+    FB_FAILED = failed; markDirty();
+    if(failed.length){ SYNC_STATE = 'error'; SYNC_MSG = failed.length + ' record(s) not saved to Firebase (' + failed[0].code + ') — kept on this device'; }
+    else { SYNC_STATE = 'connected'; SYNC_MSG = 'Synced ' + new Date().toLocaleTimeString(); }
+    updateSyncBadge(); renderSyncBanner();
   }).catch(err=>{
     console.error(err);
-    SYNC_STATE = 'error'; SYNC_MSG = 'Saved on this device only — Firebase save failed (' + (err.code||err.message) + ')';
-    updateSyncBadge();
+    FB_FAILED = [{key:'*', code:(err && (err.code||err.message)) || 'unknown'}];
+    SYNC_STATE = 'error'; SYNC_MSG = 'Saved on this device only — Firebase save failed (' + FB_FAILED[0].code + ')';
+    updateSyncBadge(); renderSyncBanner();
   });
   return FB_QUEUE;
 }
 function fbUnlisten(){ FB_UNSUBS.forEach(u=>{ try{u();}catch(e){} }); FB_UNSUBS = []; }
 function fbAutoRender(){
+  folderSchedule();
   const modalOpen = document.getElementById('modalBg').classList.contains('active');
   const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
   if(!modalOpen && !typing && SESSION) render();
@@ -3020,6 +3072,7 @@ async function fbStart(expectedRole){
   fbListen();
   const u = DATA.users[role] || {};
   setTimeout(()=>{ fbPublishLoginList(); }, 0);
+  if(Object.keys(readDirty()).length) setTimeout(fbPush, 300);
   SESSION = { role, name: u.name || (role==='admin'?'Admin':role==='receptionist'?'Receptionist':role), branch: st.data().branch || '' };
   sessionStorage.setItem('clinicops_session', JSON.stringify(SESSION));
   boot();
@@ -3192,7 +3245,7 @@ async function initData(){
 /* Save locally right away, then push the full dataset up to the Sheet in the background. */
 function saveData(){
   setCache(DATA);
-  if(FB_ON){ if(SESSION) fbPush(); return; }
+  if(FB_ON){ if(SESSION){ markDirty(); fbPush(); } return; }
   pushToServer();
 }
 function pushToServer(){
@@ -3227,6 +3280,7 @@ function updateSyncBadge(){
   if(chip){ chip.innerHTML = dot(s.c) + s.chip; chip.className = 'chip' + (s.off ? ' off' : ''); }
   const el2 = document.getElementById('syncBadgeSettings');
   if(el2) el2.innerHTML = dot(s.c) + s.t + (SYNC_MSG ? ' · ' + SYNC_MSG : '');
+  renderSyncBanner();
 }
 async function connectServer(){
   const url = document.getElementById('serverUrlInput').value.trim();
@@ -3245,7 +3299,7 @@ function disconnectServer(){
   render();
 }
 async function manualSync(){
-  if(FB_ON){ try{ await fbLoadAll(); }catch(e){ SYNC_STATE='error'; SYNC_MSG='Could not reach Firebase.'; } render(); return; }
+  if(FB_ON){ try{ await fbPush(); await fbLoadAll(); }catch(e){ SYNC_STATE='error'; SYNC_MSG='Could not reach Firebase — nothing was changed on this device.'; } renderSyncBanner(); render(); return; }
   if(!SERVER_URL){ alert('No Google Sheet connected yet. Go to Admin → Cloud Sync.'); return; }
   await initData();
   render();
@@ -3364,18 +3418,23 @@ function idleReset(){
   clearTimeout(IDLE_T); clearTimeout(IDLE_W);
   if(!SESSION) return;
   IDLE_W = setTimeout(()=>{ if(SESSION) snack('You will be signed out in 1 minute because of inactivity.'); }, IDLE_WARN_MS);
-  IDLE_T = setTimeout(()=>{ if(SESSION){ logout(); setTimeout(()=>snack('Signed out after 30 minutes of inactivity.'), 400); } }, IDLE_MS);
+  IDLE_T = setTimeout(()=>{ if(SESSION){ if(FB_ON && Object.keys(readDirty()).length){ snack('Not signed out: some entries are not saved to the cloud yet. Press Retry now.'); idleReset(); return; } logout(); setTimeout(()=>snack('Signed out after 30 minutes of inactivity.'), 400); } }, IDLE_MS);
 }
 ['pointerdown','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev, ()=>{ if(SESSION) idleReset(); }, {passive:true, capture:true}));
 
 /* Backup: one file with every patient, payment and setting (never passwords) */
 function lastBackupText(){ try{ const t = localStorage.getItem('swd_last_backup'); return t ? new Date(Number(t)).toLocaleString('en-GB') : 'never'; }catch(e){ return 'never'; } }
+function backupPayload(){
+  const admin = isAdminUser(), users = {};
+  Object.keys(DATA.users||{}).forEach(k=>{ const u = DATA.users[k]; users[k] = {name:u.name, type:u.type, branch:u.branch, active:u.active}; });
+  const patients = admin ? DATA.patients : visiblePatients();
+  return {app:'SmileWell', version:1, scope: admin ? 'full' : 'own-view', exportedAt:new Date().toISOString(), by:(SESSION ? SESSION.role : ''),
+    counts:{patients:patients.length}, settings:DATA.settings, villages:DATA.villages, treatments:DATA.treatments, idCounter:DATA.idCounter, users,
+    patients, handovers: admin ? (DATA.handovers||[]) : HO().filter(h=>SESSION && h.from===SESSION.role)};
+}
 function downloadBackup(){
   if(!isAdminUser()) return;
-  const users = {};
-  Object.keys(DATA.users||{}).forEach(k=>{ const u = DATA.users[k]; users[k] = {name:u.name, type:u.type, branch:u.branch, active:u.active}; });
-  const payload = {app:'SmileWell', version:1, exportedAt:new Date().toISOString(), counts:{patients:DATA.patients.length},
-    settings:DATA.settings, villages:DATA.villages, treatments:DATA.treatments, idCounter:DATA.idCounter, users, patients:DATA.patients, handovers:DATA.handovers||[]};
+  const payload = backupPayload();
   const blob = new Blob([JSON.stringify(payload, null, 1)], {type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `SmileWell_backup_${todayStr()}.json`;
@@ -3713,6 +3772,7 @@ function boot(){
   applySidebar();
   setBrandLogos();
   showInstallBtn();
+  folderInit();
   idleReset();
   drawer(0);
   initBranchView();
@@ -4745,7 +4805,7 @@ RENDERERS.settings = function(){
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;">
         <button class="btn btn-ghost" onclick="manualSync()">Sync now</button>
         ${isAdminUser()?'<button class="btn btn-ghost" onclick="downloadBackup()">Download backup</button>':''}
-        ${FB_ON?'<button class="btn btn-ghost" onclick="importFromSheet()">Import old data from Google Sheet</button>':''}
+        
         <span id="syncBadgeSettings" style="font-size:12.5px;color:var(--ink-soft);display:flex;align-items:center;"></span>
       </div>
       <div class="field-note" style="margin-top:10px;">Last backup downloaded on this device: ${lastBackupText()}. A backup is one file with every patient, payment and setting (no passwords).</div>
@@ -4790,12 +4850,12 @@ RENDERERS.settings = function(){
     <div class="card">
       <h3>Villages (address dropdown)</h3>
       <div class="tag-list" id="villageTags"></div>
-      <div class="inline-add"><input type="text" id="newVillage" placeholder="Add village name"><button class="btn btn-ghost btn-sm" onclick="addVillage()">Add</button></div>
+      <div class="inline-add"><input type="text" id="newVillage" placeholder="Add village name"><button class="btn btn-ghost btn-sm" onclick="addVillage()">Add</button><button class="btn btn-ghost btn-sm" onclick="openBulkAdd('villages')">Paste a list</button></div>
     </div>
     <div class="card">
       <h3>Suggested treatments (doctor dropdown)</h3>
       <div class="tag-list" id="treatTags"></div>
-      <div class="inline-add"><input type="text" id="newTreat" placeholder="Add treatment option"><button class="btn btn-ghost btn-sm" onclick="addTreatment()">Add</button></div>
+      <div class="inline-add"><input type="text" id="newTreat" placeholder="Add treatment option"><button class="btn btn-ghost btn-sm" onclick="addTreatment()">Add</button><button class="btn btn-ghost btn-sm" onclick="openBulkAdd('treatments')">Paste a list</button></div>
     </div>
   `;
   renderTagLists();
@@ -4805,9 +4865,27 @@ function renderTagLists(){
   document.getElementById('treatTags').innerHTML = DATA.treatments.map((t,i)=>`<span class="tag">${t}<button onclick="removeTreatment(${i})">✕</button></span>`).join('') || '<span class="field-note">No treatments added yet.</span>';
 }
 function addVillage(){ const v=document.getElementById('newVillage').value.trim(); if(!v)return; DATA.villages.push(v); saveData(); document.getElementById('newVillage').value=''; renderTagLists(); }
-function removeVillage(i){ DATA.villages.splice(i,1); saveData(); renderTagLists(); }
+function removeVillage(i){ if(!confirm('Remove "' + DATA.villages[i] + '" from the villages list?')) return; DATA.villages.splice(i,1); saveData(); renderTagLists(); }
 function addTreatment(){ const v=document.getElementById('newTreat').value.trim(); if(!v)return; DATA.treatments.push(v); saveData(); document.getElementById('newTreat').value=''; renderTagLists(); }
-function removeTreatment(i){ DATA.treatments.splice(i,1); saveData(); renderTagLists(); }
+function removeTreatment(i){ if(!confirm('Remove "' + DATA.treatments[i] + '" from the treatments list?')) return; DATA.treatments.splice(i,1); saveData(); renderTagLists(); }
+function openBulkAdd(which){
+  const label = which==='villages' ? 'villages' : 'treatments';
+  openModal(`
+    <div class="modal-head"><h3>Add many ${label}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field-note" style="margin-bottom:10px;">Paste one name per line (or separated by commas). Names already in the list are skipped.</div>
+    <div class="field"><textarea id="bulkText" rows="10" placeholder="Village one&#10;Village two&#10;Village three"></textarea></div>
+    <div style="display:flex;gap:10px;"><button class="btn btn-primary" onclick="doBulkAdd('${which}')">Add to list</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>
+  `);
+}
+function doBulkAdd(which){
+  const list = which==='villages' ? DATA.villages : DATA.treatments;
+  const have = new Set(list.map(x=>String(x).trim().toLowerCase()));
+  const items = document.getElementById('bulkText').value.split(/[\n,;]+/).map(x=>x.replace(/[<>]/g,'').trim().slice(0,80)).filter(Boolean);
+  let added = 0;
+  items.forEach(x=>{ const k = x.toLowerCase(); if(!have.has(k)){ have.add(k); list.push(x); added++; } });
+  if(added){ saveData(); renderTagLists(); }
+  closeModal(); snack(added ? added + ' added.' : 'Nothing new to add — those names are already in the list.');
+}
 function saveOpFee(){ DATA.settings.opFee = Number(document.getElementById('opFeeInput').value||0); saveData(); alert('OP fee updated.'); }
 
 /* ---- OP Fee: daily collection (admin + receptionist) ---- */
@@ -5109,6 +5187,174 @@ function hoMarkSeen(){
   HO().forEach(h=>{ if(h.from===SESSION.role && h.status==='received') seen.add(h.id); });
   try{ localStorage.setItem(hoSeenKey(), JSON.stringify([...seen].slice(-300))); }catch(e){}
 }
+/* ===================== BACKUP TO A FOLDER ON THIS COMPUTER ===================== */
+/* A second safety copy. Works in Chrome or Edge on a computer: you choose a folder once and the app keeps
+   backup files in it up to date by itself. Files are written inside a "SmileWell-Backup" folder. */
+var FOLDER = {handle:null, state:'off', last:0, err:'', timer:null, hourKey:''};
+function folderSupported(){ return !!(window.showDirectoryPicker && window.isSecureContext && window.indexedDB); }
+function idbOpen(){ return new Promise((res,rej)=>{ const r = indexedDB.open('swd_folder', 1); r.onupgradeneeded = ()=>r.result.createObjectStore('kv'); r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }); }
+async function idbGet(k){ const db = await idbOpen(); return new Promise((res,rej)=>{ const t = db.transaction('kv').objectStore('kv').get(k); t.onsuccess = ()=>res(t.result); t.onerror = ()=>rej(t.error); }); }
+async function idbSet(k,v){ const db = await idbOpen(); return new Promise((res,rej)=>{ const t = db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete = ()=>res(); t.onerror = ()=>rej(t.error); }); }
+async function idbDel(k){ const db = await idbOpen(); return new Promise((res,rej)=>{ const t = db.transaction('kv','readwrite'); t.objectStore('kv').delete(k); t.oncomplete = ()=>res(); t.onerror = ()=>rej(t.error); }); }
+async function folderInit(){
+  const b = document.getElementById('folderBtn'); if(b) b.hidden = !folderSupported();
+  if(!folderSupported()) return;
+  try{
+    const h = await idbGet('dir');
+    if(h){
+      FOLDER.handle = h;
+      const p = await h.queryPermission({mode:'readwrite'});
+      FOLDER.state = p==='granted' ? 'on' : 'paused';
+      if(FOLDER.state==='on') folderSchedule(1500);
+      else snack('Folder backup is paused. Open "Folder backup" in the menu and press Resume.');
+    }
+  }catch(e){ FOLDER.state = 'off'; }
+  folderPaint();
+}
+async function folderConnect(){
+  if(!folderSupported()){ snack('Folder backup needs Chrome or Edge on a computer.'); return; }
+  try{
+    const h = await window.showDirectoryPicker({id:'swd-backup', mode:'readwrite'});
+    FOLDER.handle = h; await idbSet('dir', h); FOLDER.state = 'on'; FOLDER.err = '';
+    await folderWriteNow(true);
+  }catch(e){
+    if(e && e.name==='AbortError') return;
+    FOLDER.err = (e && e.message) || String(e); snack('That folder could not be used: ' + FOLDER.err);
+  }
+  folderPaint();
+}
+async function folderResume(){
+  try{
+    const p = await FOLDER.handle.requestPermission({mode:'readwrite'});
+    if(p==='granted'){ FOLDER.state = 'on'; FOLDER.err = ''; await folderWriteNow(true); }
+    else snack('Permission was not given, so the folder stays paused.');
+  }catch(e){ FOLDER.err = (e && e.message) || String(e); }
+  folderPaint();
+}
+async function folderDisconnect(){
+  if(!confirm('Stop keeping backup files in this folder? The files already there are not deleted.')) return;
+  try{ await idbDel('dir'); }catch(e){}
+  clearTimeout(FOLDER.timer); FOLDER.timer = null; FOLDER.handle = null; FOLDER.state = 'off'; FOLDER.err = '';
+  folderPaint();
+}
+function folderSchedule(ms){
+  if(FOLDER.state!=='on') return;
+  const dirty = Object.keys(readDirty()).length;
+  if(FOLDER.timer && !dirty) return;               // a save is already planned
+  clearTimeout(FOLDER.timer);
+  FOLDER.timer = setTimeout(()=>folderWriteNow(false), ms || (dirty ? 2000 : 15000));
+}
+async function folderPut(dir, name, text){
+  const fh = await dir.getFileHandle(name, {create:true});
+  const w = await fh.createWritable(); await w.write(text); await w.close();
+}
+function csvCell(v){
+  let t = String(v==null ? '' : v);
+  if(/^[=+\-@\t\r]/.test(t)) t = "'" + t;          // stop spreadsheet formulas from running
+  return '"' + t.replace(/"/g, '""') + '"';
+}
+function patientsCsv(list){
+  const head = ['Patient ID','Date','Name','Age','Gender','Village / address','Contact','Doctor','OP fee','OP status','OP paid by','Total fee','Paid so far','Balance','Next visit'];
+  const rows = list.map(p=>[p.id, p.date, p.name, p.age, p.gender, p.address, p.contact, docName(p)||p.doctor||'', p.opFee, p.status, p.opMethod||'', p.fee||'', paidSoFar(p), balanceOf(p), p.nextVisit||''].map(csvCell).join(','));
+  return '\ufeff' + [head.map(csvCell).join(',')].concat(rows).join('\r\n');
+}
+async function folderPrune(root){
+  const days = [];
+  for await (const [name] of root.entries()){ if(/^SmileWell_\d{4}-\d{2}-\d{2}\.json$/.test(name)) days.push(name); }
+  days.sort();
+  for(const n of days.slice(0, Math.max(0, days.length - 14))){ try{ await root.removeEntry(n); }catch(e){} }
+}
+async function folderWriteNow(force){
+  if(FOLDER.state!=='on' || !FOLDER.handle || !SESSION) return;
+  FOLDER.timer = null;
+  try{
+    const root = await FOLDER.handle.getDirectoryHandle('SmileWell-Backup', {create:true});
+    const payload = backupPayload(), json = JSON.stringify(payload, null, 1);
+    await folderPut(root, 'SmileWell_latest.json', json);
+    await folderPut(root, 'SmileWell_patients.csv', patientsCsv(payload.patients));
+    const hk = todayStr() + ':' + Math.floor(Date.now()/3600000);
+    if(force || FOLDER.hourKey!==hk){ await folderPut(root, 'SmileWell_' + todayStr() + '.json', json); FOLDER.hourKey = hk; await folderPrune(root); }
+    const dirty = readDirty();
+    if(Object.keys(dirty).length) await folderPut(root, 'SmileWell_UNSAVED_entries.json', JSON.stringify({app:'SmileWell', unsaved:true, exportedAt:new Date().toISOString(), patients:Object.values(dirty)}, null, 1));
+    else { try{ await root.removeEntry('SmileWell_UNSAVED_entries.json'); }catch(e){} }
+    FOLDER.last = Date.now(); FOLDER.err = '';
+  }catch(e){
+    FOLDER.err = (e && (e.message || e.name)) || 'unknown error';
+    if(e && /NotAllowed|Security|NotFound|InvalidState/.test(e.name||'')) FOLDER.state = 'paused';
+  }
+  folderPaint();
+}
+function folderPaint(){
+  const el = document.getElementById('folderLine');
+  if(el){
+    el.hidden = !folderSupported();
+    const t = FOLDER.last ? new Date(FOLDER.last).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : '';
+    el.textContent = FOLDER.state==='on' ? 'Folder backup: on' + (t ? ' · saved ' + t : '') : FOLDER.state==='paused' ? 'Folder backup: paused' : 'Folder backup: off';
+  }
+  const m = document.getElementById('folderModalBody'); if(m) m.innerHTML = folderModalHtml();
+}
+function folderModalHtml(){
+  if(!folderSupported()) return '<div class="field-note" style="font-size:14px;">Folder backup works in <b>Google Chrome or Microsoft Edge on a computer</b>. It is not available on phones or in Safari and Firefox.</div>';
+  const t = FOLDER.last ? new Date(FOLDER.last).toLocaleString('en-GB', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : 'not yet';
+  const state = FOLDER.state==='on' ? `<span class="pill pill-paid">On</span> Folder: <b>${escAttr(FOLDER.handle ? FOLDER.handle.name : '')}</b> · last saved ${t}`
+    : FOLDER.state==='paused' ? `<span class="pill pill-partial">Paused</span> The browser needs your permission again to write to <b>${escAttr(FOLDER.handle ? FOLDER.handle.name : 'the folder')}</b>.`
+    : '<span class="pill pill-free">Off</span> No folder chosen yet.';
+  const btns = FOLDER.state==='on' ? '<button class="btn btn-primary btn-sm" onclick="folderWriteNow(true)">Back up now</button><button class="btn btn-ghost btn-sm" onclick="folderConnect()">Change folder</button><button class="btn btn-ghost btn-sm" onclick="folderDisconnect()">Stop</button>'
+    : FOLDER.state==='paused' ? '<button class="btn btn-primary btn-sm" onclick="folderResume()">Resume</button><button class="btn btn-ghost btn-sm" onclick="folderConnect()">Choose another folder</button><button class="btn btn-ghost btn-sm" onclick="folderDisconnect()">Stop</button>'
+    : '<button class="btn btn-primary btn-sm" onclick="folderConnect()">Choose a folder</button>';
+  return `<div style="margin-bottom:12px;font-size:14px;line-height:1.6;">${state}</div>
+    ${FOLDER.err ? `<div class="field-note" style="color:var(--er);margin-bottom:8px;">${escAttr(FOLDER.err)}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">${btns}</div>
+    <div class="field-note" style="font-size:13px;line-height:1.6;">Keeps a second copy of your data on this computer, updated automatically a few seconds after every change. Files in the <b>SmileWell-Backup</b> folder:<br>
+      • <b>SmileWell_latest.json</b> — everything, always current<br>• <b>SmileWell_patients.csv</b> — patient list you can open in Excel<br>• <b>SmileWell_(date).json</b> — one copy per day, the last 14 days are kept<br>• <b>SmileWell_UNSAVED_entries.json</b> — appears only if some entries have not reached the cloud yet<br>
+      Tip: create a new empty folder first (for example <i>SmileWell Backup</i> on the D: drive) and choose that. Chrome does not allow Desktop or Documents themselves.</div>
+    ${isAdminUser() ? '<div style="margin-top:14px;"><button class="btn btn-ghost btn-sm" onclick="openRestore()">Restore from a backup file…</button></div>' : ''}`;
+}
+function openFolderBackup(){
+  openModal(`<div class="modal-head"><h3>Folder backup</h3><button class="close-x" onclick="closeModal()">✕</button></div><div id="folderModalBody">${folderModalHtml()}</div>`);
+}
+/* Restore: only ADDS patients that are missing from the app. Nothing that already exists is overwritten. */
+function openRestore(){
+  if(!isAdminUser()) return;
+  openModal(`<div class="modal-head"><h3>Restore from a backup file</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field-note" style="margin-bottom:10px;font-size:13px;">Choose a SmileWell backup (<b>.json</b>) or the <b>UNSAVED_entries</b> file. Patients already in the app are never changed.</div>
+    <div class="field"><input type="file" id="restoreFile" accept=".json,application/json" onchange="readRestore(this.files[0])"></div><div id="restoreBody"></div>`);
+}
+function readRestore(file){
+  const box = document.getElementById('restoreBody'); if(!file || !box) return;
+  if(file.size > 60*1024*1024){ box.innerHTML = '<div class="field-note" style="color:var(--er);">That file is too large.</div>'; return; }
+  const fr = new FileReader();
+  fr.onload = ()=>{
+    let j; try{ j = JSON.parse(fr.result); }catch(e){ box.innerHTML = '<div class="field-note" style="color:var(--er);">That is not a valid backup file.</div>'; return; }
+    if(!j || j.app!=='SmileWell' || !Array.isArray(j.patients)){ box.innerHTML = '<div class="field-note" style="color:var(--er);">That file is not a SmileWell backup.</div>'; return; }
+    window.__restore = j;
+    const have = new Set(DATA.patients.map(p=>p.id)), missing = j.patients.filter(p=>p && p.id && !have.has(String(p.id).replace(/[^A-Za-z0-9_.\-]/g,'')));
+    const hasLists = (Array.isArray(j.villages) && j.villages.length) || (Array.isArray(j.treatments) && j.treatments.length);
+    box.innerHTML = `<div style="font-size:14px;line-height:1.7;margin-bottom:10px;">The file has <b>${j.patients.length}</b> patients from ${j.exportedAt ? new Date(j.exportedAt).toLocaleString('en-GB') : 'an unknown date'}.<br><b>${missing.length}</b> of them are not in the app now.</div>
+      ${hasLists ? `<label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:13.5px;"><input type="checkbox" id="restoreLists"> Also replace the villages (${(j.villages||[]).length}) and treatments (${(j.treatments||[]).length}) lists with the ones in this file</label>` : ''}
+      <button class="btn btn-primary" onclick="doRestore()">Add ${missing.length} missing patient${missing.length===1?'':'s'}</button>`;
+  };
+  fr.readAsText(file);
+}
+function doRestore(){
+  const j = window.__restore; if(!j || !isAdminUser()) return;
+  const have = new Set(DATA.patients.map(p=>p.id)); let added = 0;
+  j.patients.forEach(p=>{
+    if(!p || typeof p!=='object' || !p.id) return;
+    scrubPatient(p);
+    if(!p.id || have.has(p.id)) return;
+    DATA.patients.push(p); have.add(p.id); added++;
+  });
+  const cb = document.getElementById('restoreLists');
+  if(cb && cb.checked){
+    if(Array.isArray(j.villages) && j.villages.length) DATA.villages = j.villages.map(x=>String(x).replace(/[<>]/g,'').trim()).filter(Boolean);
+    if(Array.isArray(j.treatments) && j.treatments.length) DATA.treatments = j.treatments.map(x=>String(x).replace(/[<>]/g,'').trim()).filter(Boolean);
+  }
+  window.__restore = null; saveData(); closeModal(); render();
+  snack(added + ' patient' + (added===1?'':'s') + ' added back' + (cb && cb.checked ? ' and the lists restored.' : '.'));
+}
+setInterval(()=>folderSchedule(), 300000);
+
 /* ===================== STITCH-INSPIRED UI HELPERS ===================== */
 var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['reception','patients','billing'], doctor:['queue','nextvisits','billing']};
 var BN_LABEL = {dashboard:'Home', reception:'Entry', patients:'Patients', queue:'Patients', nextvisits:'Visits', billing:'Billing'};
