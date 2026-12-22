@@ -454,6 +454,11 @@
   .qa i{font-style:normal;color:var(--ink-soft);font-size:22px;}
   .syncwarn{position:sticky;top:64px;z-index:19;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 16px;background:var(--accc);color:var(--acc);border-bottom:1px solid var(--olv);font-size:13.5px;font-weight:600;}
   .syncwarn span{flex:1 1 260px;}
+  .strip{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;}
+  .strip-items{display:flex;gap:26px;flex-wrap:wrap;}
+  .strip-items div{display:flex;flex-direction:column;}
+  .strip-items b{font-size:24px;font-family:var(--font-display);font-weight:800;line-height:1.1;}
+  .strip-items span{font-size:12.5px;color:var(--ink-soft);}
   /* ---------- Print: always black on white, hide the app chrome ---------- */
   .bar.dim{opacity:.45;}
   .bar.zero{opacity:1;}
@@ -2857,18 +2862,16 @@ var qrcode = function() {
 
 </script>
 <script>
-/* ===================== DATA LAYER (Google Sheets backend + local cache) ===================== */
+/* ===================== DATA LAYER (Firebase + local cache) ===================== */
 const CACHE_KEY = 'clinicops_cache_v1';
-const SERVER_KEY = 'clinicops_server_url';
-
 function defaultData(){
   return {
     users:{
-      admin:{type:'admin', branch:'all', password:'1234'},
-      receptionist:{type:'receptionist', branch:'all', password:'1234'},
-      doctor1:{name:'Doctor 1', type:'doctor', branch:'B1', password:'1234'},
-      doctor2:{name:'Doctor 2', type:'doctor', branch:'B1', password:'1234'},
-      doctor3:{name:'Doctor 3', type:'doctor', branch:'B2', password:'1234'},
+      admin:{type:'admin', branch:'all', },
+      receptionist:{type:'receptionist', branch:'all', },
+      doctor1:{name:'Doctor 1', type:'doctor', branch:'B1', },
+      doctor2:{name:'Doctor 2', type:'doctor', branch:'B1', },
+      doctor3:{name:'Doctor 3', type:'doctor', branch:'B2', },
     },
     settings:{ opFee:150, clinicName:'Smile Well Dental',
       branches:[{id:'B1',name:'Branch 1',city:'',phone:'',address:''},{id:'B2',name:'Branch 2',city:'',phone:'',address:''}] },
@@ -2884,12 +2887,8 @@ function setCache(d){ localStorage.setItem(CACHE_KEY, JSON.stringify(d)); }
 
 let DATA = getCache() || defaultData();
 let SESSION = JSON.parse(sessionStorage.getItem('clinicops_session') || 'null');
-const DEFAULT_SERVER_URL = 'https://script.google.com/macros/s/AKfycbyHBz21nn2tDhWfuXwitcsFtNaFWl-4dkypLeC-NzeJY0SaBL0cldxqq6xOQIyMy6pG/exec';
 const REVIEW_URL = 'https://g.page/r/CWtBljjaLVhKEBM/review';
-/* To change the Google Sheet link, edit DEFAULT_SERVER_URL above. */
-const LEGACY_SHEET_URL = DEFAULT_SERVER_URL;
-let SERVER_URL = DEFAULT_SERVER_URL;
-let SYNC_STATE = SERVER_URL ? 'syncing' : 'local'; // connected | syncing | offline | error | local
+let SYNC_STATE = 'syncing'; // connected | syncing | offline | error | local
 let SYNC_MSG = '';
 /* ===================== FIREBASE ===================== */
 /* Paste your Firebase web-app config here (Firebase console → Project settings → Your apps → Web app). */
@@ -2907,7 +2906,7 @@ let fbAuth = null, fbDb = null, FB_SAVED = {}, FB_QUEUE = Promise.resolve(), FB_
 if(FB_ON){ firebase.initializeApp(FIREBASE_CONFIG); fbAuth = firebase.auth(); fbDb = firebase.firestore(); }
 const clone = o => JSON.parse(JSON.stringify(o));
 
-if(FB_ON){ SERVER_URL = ''; SYNC_STATE = 'syncing'; }
+if(FB_ON){ SYNC_STATE = 'syncing'; }
 function fbConfigDoc(){
   const users = {};
   Object.keys(DATA.users||{}).forEach(k=>{
@@ -3182,96 +3181,22 @@ async function doChangePassword(){
     else fail('Could not change password (' + (e.code||e.message) + ').');
   }
 }
-/* One-time copy of the old Google Sheet data into Firebase (admin only, from Villages, Fee & Treatments). */
-async function importFromSheet(){
-  if(!confirm('Copy all patients and settings from the old Google Sheet into Firebase? Patients with the same ID will be overwritten.')) return;
-  try{
-    const res = await fetch(LEGACY_SHEET_URL), remote = await res.json();
-    if(!(remote && remote.ok && remote.data)) throw new Error('The Sheet sent no data.');
-    const r = remote.data;
-    if(r.settings) DATA.settings = r.settings;
-    if(r.villages) DATA.villages = r.villages;
-    if(r.treatments) DATA.treatments = r.treatments;
-    DATA.idCounter = Math.max(DATA.idCounter||0, r.idCounter||0);
-    Object.keys(r.users||{}).forEach(k=>{ if(DATA.users[k] && r.users[k].name) DATA.users[k].name = r.users[k].name; });
-    DATA.patients = r.patients || [];
-    FB_SAVED = {};            // forces everything to be written
-    setCache(DATA);
-    await fbPush();
-    await fbPublishLoginList();
-    alert('Imported ' + DATA.patients.length + ' patients into Firebase.');
-    render();
-  }catch(e){ alert('Import failed: ' + (e.message||e)); }
-}
 
 
-/* Pull the latest data down from the connected Google Sheet. Falls back to cache on failure. */
-async function initData(){
-  if(!SERVER_URL){ SYNC_STATE='local'; updateSyncBadge(); return; }
-  SYNC_STATE = 'syncing'; updateSyncBadge();
-  try{
-    const res = await fetch(SERVER_URL, { method:'GET' });
-    const remote = await res.json();
-    if(remote && remote.ok && remote.data){
-      const hasUsers = remote.data.users && Object.keys(remote.data.users).length > 0;
-      if(!hasUsers){
-        // Brand new, empty Sheet — seed it with the default accounts/settings.
-        DATA = defaultData();
-        setCache(DATA);
-        await fetch(SERVER_URL, {
-          method:'POST',
-          headers:{ 'Content-Type':'text/plain;charset=utf-8' },
-          body: JSON.stringify({ data: DATA })
-        });
-        SYNC_STATE = 'connected';
-        SYNC_MSG = 'Sheet initialized with default accounts.';
-      } else {
-        DATA = remote.data;
-        setCache(DATA);
-        SYNC_STATE = 'connected';
-        SYNC_MSG = 'Synced ' + new Date().toLocaleTimeString();
-      }
-    } else {
-      SYNC_STATE = getCache() ? 'offline' : 'error';
-      SYNC_MSG = 'Sheet responded but sent no data.';
-    }
-  }catch(err){
-    SYNC_STATE = getCache() ? 'offline' : 'error';
-    SYNC_MSG = 'Could not reach the Google Sheet.';
-  }
-  updateSyncBadge();
-}
 
-/* Save locally right away, then push the full dataset up to the Sheet in the background. */
-function saveData(){
-  setCache(DATA);
-  if(FB_ON){ if(SESSION){ markDirty(); fbPush(); } return; }
-  pushToServer();
-}
-function pushToServer(){
-  if(!SERVER_URL){ SYNC_STATE='local'; updateSyncBadge(); return; }
-  SYNC_STATE = 'syncing'; updateSyncBadge();
-  fetch(SERVER_URL, {
-    method:'POST',
-    headers:{ 'Content-Type':'text/plain;charset=utf-8' },
-    body: JSON.stringify({ data: DATA })
-  }).then(r=>r.json()).then(res=>{
-    if(res && res.ok){ SYNC_STATE='connected'; SYNC_MSG='Synced ' + new Date().toLocaleTimeString(); }
-    else{ SYNC_STATE='error'; SYNC_MSG='Sheet did not confirm the save — saved locally.'; }
-    updateSyncBadge();
-  }).catch(()=>{
-    SYNC_STATE='error'; SYNC_MSG='Saved locally — could not reach the Sheet.';
-    updateSyncBadge();
-  });
-}
+
+
+/* Save locally right away, then push the change to Firebase in the background. */
+function saveData(){ setCache(DATA); if(FB_ON){ if(SESSION){ markDirty(); fbPush(); } } }
+
 function updateSyncBadge(){
   const el = document.getElementById('syncBadge');
   const map = {
-    connected:{c:'#2e7d32', t:FB_ON?'Synced to Firebase':'Synced to Sheet', chip:'Synced'},
+    connected:{c:'#2e7d32', t:'Synced to Firebase', chip:'Synced'},
     syncing:{c:'#b26a00', t:'Syncing…', chip:'Syncing…'},
     offline:{c:'#b26a00', t:'Offline — last synced copy', chip:'Offline', off:true},
     error:{c:'#ba1a1a', t:'Sync error — saved locally', chip:'Sync error', off:true},
-    local:{c:'#7a8584', t:FB_ON?'Not connected':'No Sheet connected', chip:'Local'}
+    local:{c:'#7a8584', t:'Not connected', chip:'Local'}
   };
   const s = map[SYNC_STATE] || map.local;
   const dot = c => `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c};margin-right:6px;"></span>`;
@@ -3282,32 +3207,17 @@ function updateSyncBadge(){
   if(el2) el2.innerHTML = dot(s.c) + s.t + (SYNC_MSG ? ' · ' + SYNC_MSG : '');
   renderSyncBanner();
 }
-async function connectServer(){
-  const url = document.getElementById('serverUrlInput').value.trim();
-  if(!url){ alert('Paste the Web App URL from Apps Script first.'); return; }
-  localStorage.setItem(SERVER_KEY, url);
-  SERVER_URL = url;
-  await initData();
-  render();
-}
-function disconnectServer(){
-  if(!confirm('Disconnect this device from the Google Sheet? Data already saved locally will stay on this device.')) return;
-  localStorage.setItem(SERVER_KEY, '');
-  SERVER_URL = '';
-  SYNC_STATE = 'local';
-  updateSyncBadge();
-  render();
-}
+
+
 async function manualSync(){
   if(FB_ON){ try{ await fbPush(); await fbLoadAll(); }catch(e){ SYNC_STATE='error'; SYNC_MSG='Could not reach Firebase — nothing was changed on this device.'; } renderSyncBanner(); render(); return; }
-  if(!SERVER_URL){ alert('No Google Sheet connected yet. Go to Admin → Cloud Sync.'); return; }
-  await initData();
   render();
 }
 
 /* ===================== APP CHROME: menu drawer, icons, notifications ===================== */
 var NAV_ICONS = {
   dashboard:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+  rdash:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
   reception:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>',
   patients:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   queue:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
@@ -3332,7 +3242,7 @@ function drawer(on){
   n.classList.toggle('open', !!on);
   sc.classList.toggle('on', !!on);
 }
-function toggleSidebar(){ const n = document.getElementById('nav'); drawer(!(n && n.classList.contains('open'))); }
+
 function applySidebar(){}
 function setBrandLogos(){
   const first = document.querySelector('#loginScreen img'), src = first ? first.src : '';
@@ -3685,6 +3595,7 @@ const NAV = {
     {id:'calculator', label:'Calculator'},
   ],
   receptionist: [
+    {id:'rdash', label:'Home'},
     {id:'reception', label:'Patient Entry'},
     {id:'todayqueue', label:"Today's Queue"},
     {id:'patients', label:'Today\'s Patients'},
@@ -4164,12 +4075,8 @@ function printEntryForm(id){
 
 /* ---- Admin: Edit patient name & phone ---- */
 function hasTelugu(t){ return /[\u0C00-\u0C7F]/.test(t||''); }
-function splitNames(p){
-  if(p.nameTe) return {en:p.name||'', te:p.nameTe};
-  if(hasTelugu(p.name)) return {en:'', te:p.name};
-  return {en:p.name||'', te:''};
-}
-function applyNames(p, en, te){ p.name = en || te; p.nameTe = (en && te) ? te : ''; }
+
+
 function teName(p){ return p && p.nameTe ? ` <span class="te" style="color:var(--ink-soft,#555);font-size:.95em;">(${escAttr(p.nameTe)})</span>` : ''; }
 function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 RENDERERS.editpatients = function(){
@@ -4324,6 +4231,7 @@ RENDERERS.queue = function(){
   document.getElementById('mainArea').innerHTML = `
     ${extAppCard()}
     <div class="page-head"><div><div class="eyebrow">Doctor queue</div><h2>${QUEUE_ALL?'All Patients':'My Patients'}</h2><p>${QUEUE_ALL?'Every patient in the selected branch view, so you can attend a colleague\'s patient if they are not available.':'Patients allocated to you by the front desk.'}</p></div></div>
+    ${doctorStripHtml()}
     <div class="card">
       <div class="toolbar">
         <button class="btn ${QUEUE_ALL?'btn-ghost':'btn-primary'} btn-sm" onclick="QUEUE_ALL=false;render()">My patients</button>
@@ -4800,8 +4708,8 @@ RENDERERS.settings = function(){
   document.getElementById('mainArea').innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Admin</div><h2>Villages, Fee & Treatments</h2><p>Controls what receptionists and doctors see in dropdowns.</p></div></div>
     <div class="card">
-      <h3>Cloud Sync — ${FB_ON?'Firebase':'Google Sheet'}</h3>
-      <div class="field-note" style="margin-bottom:12px;">${FB_ON ? 'Data is stored in Firebase. Every login shares the same live data, and changes on other devices appear automatically.' : 'This device is connected to the clinic\'s Google Sheet, so every login shares the same live data.'}</div>
+      <h3>Cloud Sync — Firebase</h3>
+      <div class="field-note" style="margin-bottom:12px;">Data is stored in Firebase. Every login shares the same live data, and changes on other devices appear automatically.</div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;">
         <button class="btn btn-ghost" onclick="manualSync()">Sync now</button>
         ${isAdminUser()?'<button class="btn btn-ghost" onclick="downloadBackup()">Download backup</button>':''}
@@ -4895,7 +4803,7 @@ function opdInit(){ const t = todayStr(); if(!OPD.from) OPD.from = t.slice(0,8)+
 function opdOnlyMine(){ return !!SESSION && !isAdminUser(); }
 function opdOpScope(p){ return !opdOnlyMine() || (!!p.createdBy && p.createdBy===SESSION.role); }
 function opdPayScope(x){ return !opdOnlyMine() || (!!x.by && x.by===SESSION.role); }
-function opdTodayTotal(){ const t = todayStr(); return visiblePatients().filter(opdOpScope).reduce((a,p)=> a + ((p.date===t && p.status==='Paid') ? Number(p.opFee||0) : 0), 0); }
+
 function opdMethodKey(p){ return ['Cash','UPI','Card','Other'].includes(p.opMethod) ? p.opMethod : 'Not noted'; }
 function opdRows(){
   opdInit();
@@ -4967,7 +4875,7 @@ function opdTreatment(day){
   return {items, total, byStaff, byDoc, byType, opPaid, balance: owing.reduce((a,p)=>a+balanceOf(p),0), balanceN: owing.length};
 }
 function opdPickDay(v){ OPD.sel = v || todayStr(); render(); }
-function opdTodayAll(){ const T = opdTreatment(todayStr()); return T.total + T.opPaid; }
+
 function opdTreatCard(){
   const day = OPD.sel, t = todayStr(), T = opdTreatment(day), mine = opdOnlyMine();
   const label = (day===t ? 'Today · ' : '') + fmtDate(day);
@@ -5060,6 +4968,64 @@ function cashPill(r){
   const d = r.state==='received' && r.diff!==0 ? ` <span class="pill ${r.diff<0?'pill-unpaid':'pill-partial'}">${r.diff<0?'Short':'Excess'} ${money(Math.abs(r.diff))}</span>` : '';
   return `<span class="pill ${m[0]}">${m[1]}</span>${d}`;
 }
+/* ===================== RECEPTIONIST HOME + DOCTOR STRIP ===================== */
+function rdashKpiHtml(){
+  const t = todayStr(), vp = visiblePatients(), c = collectionByMethod(t, true);
+  const parts = ['UPI','Cash','Card','Other'].filter(k=>c[k]>0).map(k=>money(c[k]) + ' ' + k);
+  const q = queueList(), cnt = k=>q.filter(r=>r.st===k).length;
+  const rows = cashRows(), pend = rows.reduce((a,r)=>a+r.pending, 0), wait = rows.reduce((a,r)=>a+r.awaiting, 0);
+  const dueToday = vp.filter(p=>p.nextVisit===t).length, tomorrow = vp.filter(p=>p.nextVisit===dayStr(1)).length, owing = vp.filter(p=>balanceOf(p)>0).length;
+  const k = (title, icon, value, sub, cls)=>`<div class="kpi ${cls||''}"><div class="kh"><span>${title}</span>${navIcon(icon)}</div><div class="kv">${value}</div><div class="ks">${sub}</div></div>`;
+  return `<div class="kpi-grid">
+    ${k('You collected today', 'opdaily', money(c.total), parts.length ? parts.join(' · ') : 'Nothing collected yet')}
+    ${k('Patients today', 'patients', q.length, `${cnt('waiting')} waiting · ${cnt('chair')} in chair · ${cnt('done')} done`)}
+    ${k('Cash to hand over', 'billing', money(pend), wait>0 ? `${money(wait)} waiting for the admin to confirm` : (pend>0 ? 'Hand it over at the end of the day' : 'All handed over'), pend>0 ? 'warn' : '')}
+    ${k('Follow-ups due', 'nextvisits', dueToday, `${tomorrow} tomorrow · ${owing} patient${owing===1?'':'s'} with dues`)}
+  </div>`;
+}
+function showPendingBilling(){ switchView('billing'); setTimeout(()=>{ const c = document.getElementById('billPending'); if(c){ c.checked = true; renderBillingSearch(); } }, 0); }
+function duesCardHtml(){
+  const owing = visiblePatients().filter(p=>balanceOf(p)>0).sort((a,b)=>balanceOf(b)-balanceOf(a));
+  return `<div class="card"><div class="chart-head"><h3>Dues to collect</h3><button class="btn btn-ghost btn-sm" onclick="showPendingBilling()">See all (${owing.length}) →</button></div>
+    ${owing.length ? owing.slice(0,6).map(p=>`<div class="qrow"><span class="id-chip">${escAttr(p.id)}</span><div class="qmain"><b>${escAttr(p.name)}</b><div class="field-note">${escAttr(docName(p)||'')}${p.contact ? ' · ' + escAttr(p.contact) : ''}</div></div><b>${money(balanceOf(p))}</b><div class="qact"><button class="btn btn-primary btn-sm" onclick="openInstallmentModal('${p.id}')">Collect</button><button class="btn btn-ghost btn-sm" title="Send a WhatsApp reminder" onclick="openWaModal('${p.id}','balance')">Remind</button></div></div>`).join('') : '<div class="empty"><b>No dues</b>Everyone has paid up.</div>'}</div>`;
+}
+function followCardHtml(){
+  const list = visiblePatients().filter(p=>p.nextVisit===todayStr());
+  return `<div class="card"><div class="chart-head"><h3>Follow-ups due today</h3><button class="btn btn-ghost btn-sm" onclick="switchView('nextvisits')">Open Next Visits →</button></div>
+    ${list.length ? list.slice(0,6).map(p=>`<div class="qrow"><div class="qmain"><b>${escAttr(p.name)}</b><div class="field-note">${escAttr(docName(p)||'')}${p.contact ? ' · ' + escAttr(p.contact) : ''}</div></div><div class="qact"><button class="btn btn-ghost btn-sm" onclick="openWaModal('${p.id}','appt')">Remind</button></div></div>`).join('') : '<div class="empty"><b>No follow-ups today</b>Patients booked for a return visit today appear here.</div>'}</div>`;
+}
+function rQuickActionsHtml(){
+  const vp = visiblePatients(), follow = vp.filter(p=>p.nextVisit===todayStr()).length, dues = vp.filter(p=>balanceOf(p)>0).length;
+  const pend = cashRows().reduce((a,r)=>a+r.pending, 0);
+  const item = (icon, title, sub, click)=>`<button type="button" class="qa" onclick="${click}">${navIcon(icon)}<span><b>${title}</b><small>${sub}</small></span><i aria-hidden="true">›</i></button>`;
+  return `<div class="card"><h3>Quick actions</h3><div class="qa-list">
+    ${item('reception','New patient','Register a patient and print the slip',"switchView('reception')")}
+    ${item('billing','Record payment','Collect cash or UPI and print a receipt',"switchView('billing')")}
+    ${item('opdaily','Hand over cash', pend>0 ? money(pend) + ' still with you' : 'Nothing to hand over',"switchView('opdaily')")}
+    ${item('whatsapp','WhatsApp reminders', follow + ' follow-up' + (follow===1?'':'s') + ' today · ' + dues + ' with dues',"switchView('whatsapp')")}
+    ${item('journal','Daily Journal & Inventory','Open the other app in a new tab',"switchView('journal')")}
+  </div></div>`;
+}
+RENDERERS.rdash = function(){
+  document.getElementById('mainArea').innerHTML = `
+    <div class="page-head"><div><div class="eyebrow">Front desk</div><h2>Home</h2><p>${fmtDate(todayStr())} · what is happening at the front desk today.</p></div></div>
+    ${rdashKpiHtml()}
+    <div class="dash-grid"><div class="dash-left">${duesCardHtml()}${followCardHtml()}</div><div class="dash-right">${queueCardHtml(6)}${rQuickActionsHtml()}</div></div>`;
+};
+function doctorStripHtml(){
+  const rows = queueList(), cnt = k=>rows.filter(r=>r.st===k).length, t = todayStr();
+  const follow = visiblePatients().filter(p=>p.doctor===SESSION.role && p.nextVisit===t).length, next = rows.find(r=>r.st==='waiting');
+  const cell = (n, label)=>`<div><b>${n}</b><span>${label}</span></div>`;
+  return `<div class="card strip"><div class="strip-items">${cell(rows.length,'patients today')}${cell(cnt('waiting'),'waiting')}${cell(cnt('chair'),'in chair')}${cell(cnt('done'),'done')}${cell(follow,'follow-ups due')}</div>
+    <div>${next ? `<button class="btn btn-primary" onclick="callNextPatient()">Call next: ${escAttr(next.p.name)} (${next.tok})</button>` : '<span class="field-note">Nobody is waiting.</span>'}</div></div>`;
+}
+function callNextPatient(){
+  const next = queueList().find(r=>r.st==='waiting');
+  if(!next){ snack('Nobody is waiting right now.'); return; }
+  setQueue(next.p.id, 'chair'); snack('Called in ' + next.p.name + ' (' + next.tok + ').');
+  if(typeof openDoctorPanel==='function') openDoctorPanel(next.p.id);
+}
+
 /* ===================== TODAY'S QUEUE ===================== */
 var QUEUE_FILTER = 'all', DASH_METRIC = 'money';
 function queueState(p){ return p.qs==='chair' ? 'chair' : (p.qs==='done' ? 'done' : 'waiting'); }
@@ -5170,7 +5136,7 @@ function quickActionsHtml(){
 }
 /* keep waiting times fresh while the queue or dashboard is on screen */
 setInterval(()=>{
-  if(SESSION && (CURRENT_VIEW==='dashboard' || CURRENT_VIEW==='todayqueue') && !document.hidden && !document.getElementById('modalBg').classList.contains('active')) render();
+  if(SESSION && (CURRENT_VIEW==='dashboard' || CURRENT_VIEW==='todayqueue' || CURRENT_VIEW==='rdash') && !document.hidden && !document.getElementById('modalBg').classList.contains('active')) render();
 }, 60000);
 
 /* ---- Handover confirmation: history, "new" tags, menu badge and live messages ---- */
@@ -5356,8 +5322,8 @@ function doRestore(){
 setInterval(()=>folderSchedule(), 300000);
 
 /* ===================== STITCH-INSPIRED UI HELPERS ===================== */
-var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['reception','patients','billing'], doctor:['queue','nextvisits','billing']};
-var BN_LABEL = {dashboard:'Home', reception:'Entry', patients:'Patients', queue:'Patients', nextvisits:'Visits', billing:'Billing'};
+var BN_PICK = {admin:['dashboard','reception','billing'], receptionist:['rdash','reception','billing'], doctor:['queue','nextvisits','billing']};
+var BN_LABEL = {dashboard:'Home', rdash:'Home', reception:'Entry', patients:'Patients', queue:'Patients', nextvisits:'Visits', billing:'Billing'};
 function buildBottomNav(navKey){
   const el = document.getElementById('bottomNav'); if(!el) return;
   const ids = (BN_PICK[navKey] || []).filter(id=>NAV[navKey].some(n=>n.id===id));
@@ -5404,12 +5370,12 @@ function setPayMode(mode, id){
 }
 
 /* dashboard */
-function collectionByMethod(day){
+function collectionByMethod(day, scoped){
   const r = {Cash:0, UPI:0, Card:0, Other:0, total:0};
   const add = (m, a)=>{ if(!(a>0)) return; const k = ['Cash','UPI','Card'].includes(m) ? m : 'Other'; r[k] += a; r.total += a; };
   visiblePatients().forEach(p=>{
-    if(p.date===day && p.status==='Paid') add(p.opMethod, Number(p.opFee||0));
-    (p.payments||[]).forEach(x=>{ if(x && x.date===day) add(x.method, Number(x.amount||0)); });
+    if(p.date===day && p.status==='Paid' && (!scoped || opdOpScope(p))) add(p.opMethod, Number(p.opFee||0));
+    (p.payments||[]).forEach(x=>{ if(x && x.date===day && (!scoped || opdPayScope(x))) add(x.method, Number(x.amount||0)); });
   });
   return r;
 }
@@ -5770,18 +5736,7 @@ async function initApp(){
     boot();
     return;
   }
-  if(SERVER_URL){
-    if(btn) btn.disabled = true;
-    if(status) status.textContent = 'Connecting to your Google Sheet…';
-    await initData();
-    if(status){
-      status.textContent = SYNC_STATE==='connected' ? 'Connected to Google Sheet.' :
-        SYNC_STATE==='offline' ? 'Offline — using the last synced copy on this device.' :
-        'Could not reach the Sheet — check the connection or ask Admin.';
-    }
-  } else {
-    if(status) status.textContent = 'Running in local mode. Admin can connect a Google Sheet under Cloud Sync.';
-  }
+  if(status) status.textContent = 'Firebase is not configured on this site.';
   if(btn) btn.disabled = false;
   boot();
 }
